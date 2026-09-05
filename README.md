@@ -2,6 +2,12 @@
 
 Authentication boilerplate for Next.js + Node.js/Express applications following SRP + Feature-based architecture.
 
+## CI/CD
+
+Node.js backend được kiểm tra, build Docker image và publish lên GitHub Container
+Registry bằng GitHub Actions. Xem hướng dẫn cấu hình deploy trong
+[`docs/CI_CD.md`](docs/CI_CD.md).
+
 > **Backend variants:** bản Express nằm ở `backend/`, bản **FastAPI (Python)** nằm ở `fastapi/` — cùng API contract, cùng SQL migrations, cùng cấu trúc feature-based. Frontend dùng chung cho cả hai.
 >
 > **Frontend variants:** bản **Next.js** nằm ở `frontend/`, bản **Flutter (Dart)** nằm ở `frontend_flutter/` — cùng quy tắc SRP + feature-based + shared components. Xem `frontend_flutter/README.md`.

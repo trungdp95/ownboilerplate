@@ -1,5 +1,5 @@
-import { registerSocketHandler } from '../../../core/socket/server.js';
-import { markOnMessagesTab, markOffMessagesTab } from '../../../core/socket/presence.js';
+import { registerSocketHandler } from '../../core/socket/server.js';
+import { markOnMessagesTab, markOffMessagesTab } from '../../core/socket/presence.js';
 
 // Feature-specific socket events — đăng ký qua registerSocketHandler() khi module
 // này được import (side-effect trong src/index.js). Core không biết event của
