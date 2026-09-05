@@ -1,0 +1,77 @@
+import os
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+
+import uvicorn
+from dotenv import load_dotenv
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
+
+from core.database.connection import close_pool, init_pool
+from core.middleware.error_handler import register_exception_handlers
+from core.middleware.rate_limiters import limiter
+from features.auth.routes.auth_router import router as auth_router
+from features.payment.routes.payment_router import router as payment_router
+from features.payment.routes.webhook_router import router as webhook_router
+
+load_dotenv()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    await init_pool()
+    yield
+    await close_pool()
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(title="Auth + Payment Boilerplate", version="1.0.0", lifespan=lifespan)
+
+    # Rate limiting (slowapi)
+    app.state.limiter = limiter
+    app.add_middleware(SlowAPIMiddleware)
+
+    async def rate_limit_handler(request: Request, exc: RateLimitExceeded) -> JSONResponse:
+        message = getattr(exc, "detail", None) or "Quá nhiều yêu cầu. Vui lòng thử lại sau 15 phút."
+        return JSONResponse(status_code=429, content={"error": message})
+
+    app.add_exception_handler(RateLimitExceeded, rate_limit_handler)
+
+    # CORS
+    origins = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "*").split(",") if o.strip()]
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    register_exception_handlers(app)
+
+    # Routers
+    app.include_router(auth_router)
+    app.include_router(payment_router)
+    app.include_router(webhook_router)
+
+    # Health check
+    @app.get("/health")
+    async def health():
+        return {"status": "ok", "timestamp": datetime.now(timezone.utc).isoformat()}
+
+    return app
+
+
+app = create_app()
+
+
+if __name__ == "__main__":
+    uvicorn.run(
+        "main:app",
+        host="0.0.0.0",
+        port=int(os.environ.get("PORT", "3000")),
+        reload=True,
+    )

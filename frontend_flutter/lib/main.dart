@@ -1,0 +1,20 @@
+import 'package:flutter/material.dart';
+import 'package:bitsdojo_window/bitsdojo_window.dart';
+
+import 'app/app.dart';
+import 'core/config/theme_mode_notifier.dart';
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final themeModeNotifier = ThemeModeNotifier();
+  await themeModeNotifier.load();
+  // Cửa sổ desktop — bỏ block này nếu chạy mobile/web.
+  doWhenWindowReady(() {
+    final win = appWindow;
+    win.minSize = const Size(1024, 680);
+    win.size = const Size(1280, 800);
+    win.alignment = Alignment.center;
+    win.show();
+  });
+  runApp(BoilerplateApp(themeModeNotifier: themeModeNotifier));
+}
