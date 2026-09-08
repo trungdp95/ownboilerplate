@@ -73,11 +73,11 @@ def _sign_access_token(user: dict) -> str:
     )
 
 
-async def _issue_refresh_token(user_id) -> str:
+async def _issue_refresh_token(user_id, db) -> str:
     raw = secrets.token_hex(64)
     token_hash = hashlib.sha256(raw.encode()).hexdigest()
     expires_at = datetime.now(timezone.utc) + timedelta(milliseconds=REFRESH_TOKEN_TTL_MS)
-    await save_refresh_token(user_id, token_hash, expires_at)
+    await save_refresh_token(user_id, token_hash, expires_at, db)
     return raw  # gửi raw về client; DB chỉ lưu hash
 
 
@@ -91,21 +91,21 @@ _google_http = google_requests.Request()
 # ── Public flows ──────────────────────────────────────────────────────────────
 
 
-async def register(data: dict) -> dict:
+async def register(data: dict, db) -> dict:
     # Check if email is used by a REAL user
-    if await find_real_user_by_email(data["email"]):
+    if await find_real_user_by_email(data["email"], db):
         raise ConflictError("Email đã được sử dụng.")
 
     # Check if username is used by a REAL user
     username = data.get("username")
-    if username and await find_real_user_by_username(username):
+    if username and await find_real_user_by_username(username, db):
         raise ConflictError("Tên người dùng đã tồn tại.")
 
     # Check if phone is used by a REAL user
     phone = data.get("phone")
     if phone:
         phone_digits = _phone_digits(phone)
-        if await find_real_user_by_phone(phone_digits):
+        if await find_real_user_by_phone(phone_digits, db):
             raise ConflictError("Số điện thoại đã được sử dụng.")
 
     password_hash = bcrypt.hashpw(data["password"].encode(), bcrypt.gensalt(rounds=12)).decode()
@@ -117,7 +117,7 @@ async def register(data: dict) -> dict:
         "phone": phone,
         "full_name": data["full_name"],
         "province_code": data.get("province_code"),
-    })
+    }, db)
 
     # NOTE: Implement email sending
     # email_sent = await send_verification_email(data["email"], data["full_name"], verify_token)
@@ -131,14 +131,14 @@ async def register(data: dict) -> dict:
     }
 
 
-async def login(identifier: str, password: str, request) -> dict:
-    user = await find_user_for_login(identifier)
+async def login(identifier: str, password: str, request, db) -> dict:
+    user = await find_user_for_login(identifier, db)
     if not user:
         raise UnauthorizedError("Thông tin đăng nhập không đúng.")
 
     if not user.get("password_hash"):
         raise ForbiddenError("Tài khoản này đăng ký bằng Google. Vui lòng đăng nhập bằng Google.")
-    if not await is_email_verified(user["id"]):
+    if not await is_email_verified(user["id"], db):
         err = ForbiddenError("Tài khoản chưa được xác nhận. Vui lòng kiểm tra email để xác nhận.")
         err.email_not_verified = True
         raise err
@@ -149,21 +149,21 @@ async def login(identifier: str, password: str, request) -> dict:
     if user.get("status") != "ACTIVE":
         raise UnauthorizedError("Thông tin đăng nhập không đúng.")
 
-    await touch_user_updated_at(user["id"])
+    await touch_user_updated_at(user["id"], db)
     safe_user = {k: v for k, v in user.items() if k != "password_hash"}
     access_token = _sign_access_token(user)
-    refresh_token = await _issue_refresh_token(user["id"])
+    refresh_token = await _issue_refresh_token(user["id"], db)
 
     # Record login (không làm sập login khi log lỗi)
     try:
-        await record_login(user["id"], request, "password")
+        await record_login(user["id"], request, "password", db)
     except Exception:
         pass
 
     return {"token": access_token, "refresh_token": refresh_token, "user": safe_user}
 
 
-async def google_auth(credential: str) -> dict:
+async def google_auth(credential: str, db) -> dict:
     info = id_token.verify_oauth2_token(
         credential, _google_http, audience=os.environ.get("GOOGLE_CLIENT_ID")
     )
@@ -171,7 +171,7 @@ async def google_auth(credential: str) -> dict:
     if not email:
         raise BadRequestError("Không lấy được email từ Google.")
 
-    user = await find_google_login_user(email, info.get("picture"))
+    user = await find_google_login_user(email, info.get("picture"), db)
     if not user:
         pending_token = jwt.encode(
             {
@@ -195,7 +195,7 @@ async def google_auth(credential: str) -> dict:
         raise ForbiddenError("Tài khoản đã bị vô hiệu hoá.")
 
     access_token = _sign_access_token(user)
-    refresh_token = await _issue_refresh_token(user["id"])
+    refresh_token = await _issue_refresh_token(user["id"], db)
     return {"token": access_token, "refresh_token": refresh_token, "user": user}
 
 
