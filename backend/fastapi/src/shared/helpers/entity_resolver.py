@@ -7,12 +7,19 @@ Usage:
     can_modify = await can_user_modify_entity(user_id, 'comment', comment_id, db)
 """
 
-from typing import Dict, Optional, List
+from typing import Any, Dict, Optional, List
 import asyncpg
 
 
 # Global entity registry
 _entity_registry: Dict[str, Dict] = {}
+
+
+def _norm_id(value: Any) -> Optional[str]:
+    """Canonical string form of a DB id (int / uuid.UUID / str) so equality checks
+    don't silently fail across types (asyncpg returns UUID columns as uuid.UUID,
+    integer columns as int, while a user id from a JWT is often a str)."""
+    return None if value is None else str(value)
 
 
 def register_entity(
@@ -50,12 +57,12 @@ def get_registered_entity_types() -> List[str]:
 
 async def resolve_entity_owner(
     entity_type: str,
-    entity_id: str,
+    entity_id: Any,
     db: asyncpg.Connection,
 ) -> Optional[str]:
     """
-    Resolve owner of an entity
-    Returns: owner_id (UUID str) or None if not found
+    Resolve owner of an entity.
+    Returns: owner id as a normalized string (int/uuid coerced), or None if not found.
     """
     config = get_entity_config(entity_type)
     if not config:
@@ -69,12 +76,12 @@ async def resolve_entity_owner(
     query = f"SELECT {owner_column} AS owner_id FROM {table} WHERE id = $1 {delete_filter} LIMIT 1"
 
     result = await db.fetchrow(query, entity_id)
-    return result['owner_id'] if result else None
+    return _norm_id(result['owner_id']) if result else None
 
 
 async def entity_exists(
     entity_type: str,
-    entity_id: str,
+    entity_id: Any,
     db: asyncpg.Connection,
 ) -> bool:
     """Check if entity exists"""
@@ -93,9 +100,9 @@ async def entity_exists(
 
 
 async def can_user_modify_entity(
-    user_id: str,
+    user_id: Any,
     entity_type: str,
-    entity_id: str,
+    entity_id: Any,
     db: asyncpg.Connection,
 ) -> bool:
     """Check if user owns (can modify) entity"""
@@ -104,7 +111,7 @@ async def can_user_modify_entity(
 
     try:
         owner = await resolve_entity_owner(entity_type, entity_id, db)
-        return owner == user_id
+        return owner is not None and owner == _norm_id(user_id)
     except Exception as e:
         print(f"[entity_resolver] can_user_modify_entity error: {e}")
         return False
@@ -112,12 +119,12 @@ async def can_user_modify_entity(
 
 async def resolve_entity_owners_map(
     entity_type: str,
-    entity_ids: List[str],
+    entity_ids: List,
     db: asyncpg.Connection,
-) -> Dict[str, str]:
+) -> Dict[str, Optional[str]]:
     """
-    Batch check owner for multiple entities of same type
-    Returns: { entity_id: owner_id, ... }
+    Batch check owner for multiple entities of same type.
+    Returns: { entity_id(str): owner_id(str) | None, ... } — ids normalized to strings.
     """
     if not entity_ids:
         return {}
@@ -135,7 +142,7 @@ async def resolve_entity_owners_map(
     query = f"SELECT id, {owner_column} AS owner_id FROM {table} WHERE id IN ({placeholders}) {delete_filter}"
 
     results = await db.fetch(query, *entity_ids)
-    return {row['id']: row['owner_id'] for row in results}
+    return {_norm_id(row['id']): _norm_id(row['owner_id']) for row in results}
 
 
 def initialize_standard_entities() -> None:

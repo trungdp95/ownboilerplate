@@ -10,6 +10,15 @@
 const entityRegistry = new Map();
 
 /**
+ * Canonical string form of a DB id (number / uuid / bigint-string) so equality
+ * checks don't silently fail across types — `pg` returns int4 columns as numbers
+ * but a userId taken from a JWT is usually a string, and `1 === '1'` is false.
+ */
+function normId(value) {
+  return value === null || value === undefined ? null : String(value);
+}
+
+/**
  * Register an entity type
  * @param {string} type - entity type (e.g., 'property', 'post', 'comment')
  * @param {object} config - { table, ownerColumn, softDelete? (default: 'deleted_at') }
@@ -55,7 +64,7 @@ export async function resolveEntityOwner(type, entityId, pool) {
   const query = `SELECT ${ownerColumn} AS owner_id FROM ${table} WHERE id = $1 ${deleteFilter} LIMIT 1`;
 
   const result = await pool.query(query, [entityId]);
-  return result.rows[0]?.owner_id || null;
+  return result.rows[0] ? normId(result.rows[0].owner_id) : null;
 }
 
 /**
@@ -81,7 +90,7 @@ export async function canUserModifyEntity(userId, type, entityId, pool) {
 
   try {
     const owner = await resolveEntityOwner(type, entityId, pool);
-    return owner === userId;
+    return owner !== null && owner === normId(userId);
   } catch (e) {
     console.error(`[entityResolver] canUserModifyEntity error:`, e.message);
     return false;
@@ -89,8 +98,8 @@ export async function canUserModifyEntity(userId, type, entityId, pool) {
 }
 
 /**
- * Batch check owner for multiple entities of same type
- * Returns map { entityId: ownerId }
+ * Batch check owner for multiple entities of same type.
+ * Returns map { entityId(str): ownerId(str|null) } — ids normalized to strings.
  */
 export async function resolveEntityOwnersMap(type, entityIds, pool) {
   if (!entityIds || entityIds.length === 0) return {};
@@ -106,7 +115,7 @@ export async function resolveEntityOwnersMap(type, entityIds, pool) {
   const result = await pool.query(query, entityIds);
   const map = {};
   result.rows.forEach(row => {
-    map[row.id] = row.owner_id;
+    map[normId(row.id)] = normId(row.owner_id);
   });
   return map;
 }
