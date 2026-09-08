@@ -1,0 +1,8 @@
+{
+  "error.unauthorized": "Phiên đăng nhập đã hết hạn.",
+  "error.forbidden": "Bạn không có quyền thực hiện thao tác này.",
+  "error.not_found": "Không tìm thấy dữ liệu.",
+  "error.server": "Đã xảy ra lỗi máy chủ.",
+  "validation.invalid_language": "Ngôn ngữ không được hỗ trợ.",
+  "success.updated": "Cập nhật thành công."
+}

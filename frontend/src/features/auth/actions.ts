@@ -1,6 +1,6 @@
 'use server';
 
-import { apiFetch } from '../../core/api/client';
+import { apiFetch } from '@/core/api/client';
 import type { AuthUser } from './types';
 
 export interface LoginPayload    { identifier: string; password: string; }

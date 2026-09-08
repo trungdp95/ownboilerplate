@@ -1,0 +1,10 @@
+{
+  "language.label": "Ngôn ngữ",
+  "language.vietnamese": "Tiếng Việt",
+  "language.english": "Tiếng Anh",
+  "demo.title": "Đổi ngôn ngữ tức thì",
+  "demo.description": "Bản dịch đã nằm sẵn trong ứng dụng nên không cần chờ mạng hoặc cơ sở dữ liệu.",
+  "common.save": "Lưu",
+  "common.cancel": "Hủy",
+  "error.network": "Không thể kết nối máy chủ."
+}

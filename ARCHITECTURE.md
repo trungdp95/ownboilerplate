@@ -34,12 +34,12 @@ src/
 
 ## Backend (FastAPI variant)
 
-Phiên bản FastAPI (Python) của `boilerplate/backend`, cùng cấu trúc feature-based
-và cùng API contract. Xem `fastapi/README.md` để biết mapping đầy đủ với bản Express.
+Phiên bản FastAPI (Python) nằm ở `boilerplate/backend/fastapi`, cùng cấu trúc feature-based
+và cùng API contract. Xem `backend/fastapi/README.md` để biết mapping đầy đủ với bản Express.
 
 ### Directory Structure
 ```
-fastapi/src/
+backend/fastapi/src/
 ├── main.py                    # Entry point — create_app, lifespan, include routers
 ├── features/
 │   └── {feature}/

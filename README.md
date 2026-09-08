@@ -8,7 +8,7 @@ Node.js backend được kiểm tra, build Docker image và publish lên GitHub 
 Registry bằng GitHub Actions. Xem hướng dẫn cấu hình deploy trong
 [`docs/CI_CD.md`](docs/CI_CD.md).
 
-> **Backend variants:** bản Express nằm ở `backend/`, bản **FastAPI (Python)** nằm ở `fastapi/` — cùng API contract, cùng SQL migrations, cùng cấu trúc feature-based. Frontend dùng chung cho cả hai.
+> **Backend variants:** Express nằm ở `backend/nodejs/`, FastAPI nằm ở `backend/fastapi/` — cùng API contract, SQL migrations và cấu trúc feature-based. Frontend dùng chung cho cả hai.
 >
 > **Frontend variants:** bản **Next.js** nằm ở `frontend/`, bản **Flutter (Dart)** nằm ở `frontend_flutter/` — cùng quy tắc SRP + feature-based + shared components. Xem `frontend_flutter/README.md`.
 
@@ -23,6 +23,11 @@ Registry bằng GitHub Actions. Xem hướng dẫn cấu hình deploy trong
 - **Rate Limiting** - login, email, and OTP endpoints protected
 - **Proactive Token Refresh** - client-side auto-refresh before expiration
 - **Login Logging** - track user login history for analytics
+- **Profile/Account** - public/private profile, edit profile, password/email change and soft deletion
+- **Static I18n** - bundled Vietnamese/English catalogs; database stores only user preference
+- **Notifications** - REST, Socket.io realtime and optional Firebase push
+- **One-to-one Messages** - conversations, pagination, read receipts, typing and realtime delivery
+- **Async Image Upload** - Redis/BullMQ processing with Sharp and Cloudinary
 - **Error Middleware** - centralized error handling with custom error classes
 
 ## Architecture
@@ -60,7 +65,7 @@ frontend/src/
 
 ### Backend (FastAPI/Python)
 ```
-fastapi/src/
+backend/fastapi/src/
 ├── features/auth/
 │   ├── controllers/     # HTTP request handlers (endpoint functions)
 │   ├── models/          # Database operations (asyncpg / ORM)
@@ -74,15 +79,25 @@ fastapi/src/
 └── shared/
     └── helpers/         # Custom errors, request helpers
 ```
-Xem `fastapi/README.md` để biết chi tiết và mapping với bản Express.
+Xem `backend/fastapi/README.md` để biết chi tiết và mapping với bản Express.
 
 ## Quick Start
+
+### Xem giao diện ngay (không cần backend)
+
+```bash
+cd boilerplate/frontend
+npm install
+npm run dev
+```
+
+Mở `http://localhost:3000/notifications/demo`. Trang này có dữ liệu mẫu và cho phép thử lọc, đánh dấu đã đọc, xoá. Trang `/notifications` dùng API thật.
 
 ### Backend
 
 1. **Navigate to backend directory:**
 ```bash
-cd boilerplate/backend
+cd boilerplate/backend/nodejs
 ```
 
 2. **Install dependencies:**
@@ -103,7 +118,7 @@ JWT_SECRET=your_jwt_secret_min_32_chars
 JWT_REFRESH_SECRET=your_refresh_secret_min_32_chars
 GOOGLE_CLIENT_ID=your_google_client_id
 GOOGLE_CLIENT_SECRET=your_google_client_secret
-PORT=3000
+PORT=3001
 ```
 
 4. **Setup database:**
@@ -111,27 +126,16 @@ PORT=3000
 # Create database
 createdb homematch
 
-# Run migrations (in order)
-psql -U postgres -d homematch -f database/migrations/001_create_users_table.sql
-psql -U postgres -d homematch -f database/migrations/002_create_user_profiles_table.sql
-psql -U postgres -d homematch -f database/migrations/003_create_refresh_tokens_table.sql
-psql -U postgres -d homematch -f database/migrations/004_create_revoked_access_tokens_table.sql
-psql -U postgres -d homematch -f database/migrations/005_create_email_verification_tokens_table.sql
-psql -U postgres -d homematch -f database/migrations/006_create_password_reset_tokens_table.sql
-psql -U postgres -d homematch -f database/migrations/007_create_login_logs_table.sql
+npm run migrate
 ```
 
-5. **Implement database models:**
-   - Replace `TODO` comments in `src/features/auth/models/` with actual database queries
-   - The boilerplate uses `pg` (node-postgres) but you can use Prisma, Sequelize, etc.
-
-6. **Start server:**
+5. **Start server:**
 ```bash
 npm run dev    # Development with hot reload
 npm start      # Production
 ```
 
-Server will run on `http://localhost:3000`
+Server will run on `http://localhost:3001`.
 
 ### Frontend
 
@@ -153,38 +157,15 @@ cp .env.example .env.local
 
 Required variables:
 ```env
-NEXT_PUBLIC_API_URL=http://localhost:3000/api
+NEXT_PUBLIC_API_URL=http://localhost:3001
 ```
 
-4. **Create basic app structure:**
-```bash
-# Create app directory structure
-mkdir -p app/layout.tsx app/page.tsx
-```
-
-5. **Add AuthRefreshProvider to root layout:**
-```tsx
-import AuthRefreshProvider from '@/core/providers/AuthRefreshProvider';
-
-export default function RootLayout({ children }) {
-  return (
-    <html>
-      <body>
-        <AuthRefreshProvider>
-          {children}
-        </AuthRefreshProvider>
-      </body>
-    </html>
-  );
-}
-```
-
-6. **Start development server:**
+4. **Start development server:**
 ```bash
 npm run dev
 ```
 
-Frontend will run on `http://localhost:3001` (make sure to change port if backend is also on 3000)
+Frontend will run on `http://localhost:3000`; backend uses `http://localhost:3001`.
 
 ## Usage
 
@@ -311,7 +292,7 @@ boilerplate/
 │   ├── package.json
 │   ├── .env.example
 │   └── .gitignore
-├── fastapi/
+├── backend/fastapi/
 │   ├── src/
 │   │   ├── features/auth/
 │   │   │   ├── controllers/

@@ -7,15 +7,20 @@ import deviceRoutes from './features/notifications/routes/deviceRoutes.js';
 import notificationRoutes from './features/notifications/routes/notificationRoutes.js';
 import planRoutes from './features/plans/routes/planRoutes.js';
 import uploadRoutes, { startWorker, startCleanupJob } from './features/upload/index.js';
+import i18nRoutes from './features/i18n/routes/i18nRoutes.js';
+import profileRoutes from './features/profile/routes/profileRoutes.js';
+import messageRoutes from './features/messages/routes/messageRoutes.js';
+import { languageMiddleware } from './features/i18n/middleware/languageMiddleware.js';
 import { errorHandler, notFoundHandler } from './core/middleware/errorHandler.js';
 
 // Socket.io infrastructure — import feature socket handlers trước để chúng đăng ký
 // event vào registry (side-effect) trước khi initSocket chạy.
 import { initSocket } from './core/socket/server.js';
 import './features/notifications/socket.js';
+import './features/messages/socket.js';
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 3001;
 
 const httpServer = createServer(app);
 initSocket(httpServer); // cũng gọi setIO() để mọi feature dùng getIO() được
@@ -27,6 +32,7 @@ app.use(cors({
 }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use(languageMiddleware);
 
 // Routes
 app.use('/auth', authRoutes);
@@ -34,6 +40,9 @@ app.use('/devices', deviceRoutes);
 app.use('/notifications', notificationRoutes);
 app.use('/plans', planRoutes);
 app.use('/upload', uploadRoutes);
+app.use('/i18n', i18nRoutes);
+app.use('/users', profileRoutes);
+app.use('/messages', messageRoutes);
 
 // Health check
 app.get('/health', (req, res) => {

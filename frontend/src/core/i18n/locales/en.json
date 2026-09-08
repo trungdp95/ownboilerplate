@@ -1,0 +1,10 @@
+{
+  "language.label": "Language",
+  "language.vietnamese": "Vietnamese",
+  "language.english": "English",
+  "demo.title": "Instant language switching",
+  "demo.description": "Translations are bundled with the app, so switching never waits for the network or database.",
+  "common.save": "Save",
+  "common.cancel": "Cancel",
+  "error.network": "Unable to connect to the server."
+}

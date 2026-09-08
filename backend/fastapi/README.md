@@ -46,7 +46,7 @@ src/
 
 Mirror mapping soạn từ bản Express:
 
-| Express (`boilerplate/backend`) | FastAPI (`boilerplate/fastapi`) |
+| Express (`boilerplate/backend/nodejs`) | FastAPI (`boilerplate/backend/fastapi`) |
 | -------------------------------- | ------------------------------- |
 | `src/index.js`                   | `src/main.py`                   |
 | `core/middleware/authMiddleware.js` | `core/middleware/auth_deps.py` (FastAPI dependency thay middleware) |
@@ -64,7 +64,7 @@ Mirror mapping soạn từ bản Express:
 ### 1. Setup environment
 
 ```bash
-cd boilerplate/fastapi
+cd boilerplate/backend/fastapi
 python -m venv .venv
 # Windows: .venv\Scripts\activate   |   Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt

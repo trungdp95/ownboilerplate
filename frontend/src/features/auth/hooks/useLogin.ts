@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { authActions } from '../actions';
-import { persistAuth, startProactiveRefresh } from '../../core/utils/auth';
+import { persistAuth, startProactiveRefresh } from '@/core/utils/auth';
 import type { LoginInput } from '../schema';
 
 export function useLogin() {

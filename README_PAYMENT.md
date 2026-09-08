@@ -2,7 +2,7 @@
 
 Payment authentication boilerplate for bank transfer (SePay) integration following SRP + Feature-based architecture.
 
-> **Backend variants:** bản Express nằm ở `backend/`, bản **FastAPI (Python)** nằm ở `fastapi/` — cùng logic payment, cùng migrations (`008`, `009`), cùng API contract. Xem `fastapi/README.md`.
+> **Backend variants:** Express nằm ở `backend/nodejs/`, FastAPI nằm ở `backend/fastapi/` — cùng logic payment, migrations (`008`, `009`) và API contract. Xem `backend/fastapi/README.md`.
 
 ## Features
 
@@ -41,7 +41,7 @@ frontend/src/
 
 ### Backend (FastAPI/Python)
 ```
-fastapi/src/
+backend/fastapi/src/
 ├── features/payment/
 │   ├── controllers/     # HTTP request handlers
 │   ├── models/          # Database operations (TODO: implement)

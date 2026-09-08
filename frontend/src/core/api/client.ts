@@ -14,13 +14,17 @@ async function apiFetch<T>(
 ): Promise<ApiResponse<T>> {
   const url = `${API_BASE_URL}${endpoint}`;
   
-  const headers: HeadersInit = {
+  const headers = new Headers({
     'Content-Type': 'application/json',
-    ...options.headers,
-  };
+  });
+  new Headers(options.headers).forEach((value, key) => headers.set(key, value));
+  if (typeof window !== 'undefined') {
+    const locale = localStorage.getItem('boilerplate_locale');
+    if (locale) headers.set('X-App-Language', locale);
+  }
 
   if (accessToken) {
-    headers['Authorization'] = `Bearer ${accessToken}`;
+    headers.set('Authorization', `Bearer ${accessToken}`);
   }
 
   try {
