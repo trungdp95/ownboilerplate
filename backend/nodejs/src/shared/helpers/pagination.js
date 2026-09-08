@@ -1,17 +1,23 @@
 /**
- * Pagination helper — parse query params + build response metadata
- * Usage in controller:
+ * Pagination helper — parse query params + build response metadata.
+ *
+ * Same contract as backend/fastapi/src/shared/helpers/pagination.py:
+ *   parsePaging(query)        -> { page, limit, offset }
+ *   parseCursorPaging(query)  -> { cursor, limit, direction }   (cursor stays opaque)
+ *   buildPageMeta(total, page, limit)  -> { page, limit, total, pages }
+ *   buildCursorMeta(items, limit)      -> { cursor, limit, has_more, count }
+ *   encodeItemCursor(item) / decodeCursorFilter(cursor)
+ *
+ * Usage (Express):
  *   const { page, limit, offset } = parsePaging(req.query);
- *   const data = await service.list(userId, limit, offset);
- *   return { items: data, pagination: buildPageMeta(total, page, limit) };
+ *   const { items, total } = await service.list(userId, limit, offset);
+ *   return { items, pagination: buildPageMeta(total, page, limit) };
  */
 
-export function parsePaging(query, defaultLimit = 20, minLimit = 1, maxLimit = 50) {
+export function parsePaging(query, { defaultLimit = 20, minLimit = 1, maxLimit = 50 } = {}) {
   const page = Math.max(parseInt(query.page) || 1, 1);
   const limit = Math.min(Math.max(parseInt(query.limit) || defaultLimit, minLimit), maxLimit);
-  const offset = (page - 1) * limit;
-
-  return { page, limit, offset };
+  return { page, limit, offset: (page - 1) * limit };
 }
 
 export function buildPageMeta(total, page, limit) {
@@ -24,14 +30,14 @@ export function buildPageMeta(total, page, limit) {
 }
 
 /**
- * Cursor pagination (for feed/timeline with created_at DESC + id for tie-breaking)
+ * Cursor pagination (for feed/timeline with created_at DESC + id for tie-breaking).
  * Usage:
  *   const { cursor, limit, direction } = parseCursorPaging(req.query);
- *   const items = await service.listAfter(userId, cursor, limit, direction);
- *   return { items, pagination: buildCursorMeta(items, cursor, limit) };
+ *   const items = await service.listAfter(userId, decodeCursorFilter(cursor), limit, direction);
+ *   return { items, pagination: buildCursorMeta(items, limit) };
  */
 
-export function parseCursorPaging(query, defaultLimit = 20, maxLimit = 100) {
+export function parseCursorPaging(query, { defaultLimit = 20, maxLimit = 100 } = {}) {
   const limit = Math.min(Math.max(parseInt(query.limit) || defaultLimit, 1), maxLimit);
   const cursor = query.cursor || null; // opaque base64url(JSON); decode with decodeCursorFilter()
   const direction = query.direction === 'forward' ? 'forward' : 'backward'; // default backward (newest first)
@@ -39,16 +45,15 @@ export function parseCursorPaging(query, defaultLimit = 20, maxLimit = 100) {
   return { cursor, limit, direction };
 }
 
-export function buildCursorMeta(items, cursor, limit, hasMore = null) {
+export function buildCursorMeta(items, limit, hasMore = null) {
   if (!items || items.length === 0) {
     return { cursor: null, limit, has_more: false, count: 0 };
   }
 
-  // Last item becomes next cursor
-  const lastItem = items[items.length - 1];
-  const nextCursor = encodeItemCursor(lastItem);
+  // Last item becomes the next cursor.
+  const nextCursor = encodeItemCursor(items[items.length - 1]);
 
-  // If has_more not explicitly set, assume true if count == limit (may have more)
+  // If hasMore not given, assume there may be more when the page came back full.
   const more = hasMore !== null ? hasMore : items.length === limit;
 
   return {
@@ -60,7 +65,7 @@ export function buildCursorMeta(items, cursor, limit, hasMore = null) {
 }
 
 /**
- * Encode cursor from item (expects { created_at, id } at minimum).
+ * Encode a cursor from an item (expects { created_at, id } at minimum).
  *
  * Payload is base64url(JSON) — NOT "timestamp:id": ISO timestamps contain ':'
  * so a plain split() would corrupt both halves. JSON also preserves the id type.
@@ -75,7 +80,7 @@ export function encodeItemCursor(item) {
 }
 
 /**
- * Decode cursor back to { timestamp, id } for the WHERE clause. null if invalid/tampered.
+ * Decode a cursor back to { timestamp, id } for the WHERE clause. null if invalid/tampered.
  */
 export function decodeCursorFilter(cursor) {
   if (!cursor) return null;
