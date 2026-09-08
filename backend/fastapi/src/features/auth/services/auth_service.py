@@ -186,9 +186,13 @@ async def login(identifier: str, password: str, request, db) -> dict:
 
 
 async def google_auth(credential: str, db) -> dict:
-    info = id_token.verify_oauth2_token(
-        credential, _google_http, audience=os.environ.get("GOOGLE_CLIENT_ID")
-    )
+    try:
+        info = id_token.verify_oauth2_token(
+            credential, _google_http, audience=os.environ.get("GOOGLE_CLIENT_ID")
+        )
+    except Exception:
+        # malformed / expired / wrong-audience token → client error, not a 500
+        raise UnauthorizedError("Xác thực Google không hợp lệ. Vui lòng thử lại.")
     email = info.get("email")
     if not email:
         raise BadRequestError("Không lấy được email từ Google.")
