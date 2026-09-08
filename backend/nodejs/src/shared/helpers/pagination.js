@@ -33,7 +33,7 @@ export function buildPageMeta(total, page, limit) {
 
 export function parseCursorPaging(query, defaultLimit = 20, maxLimit = 100) {
   const limit = Math.min(Math.max(parseInt(query.limit) || defaultLimit, 1), maxLimit);
-  const cursor = query.cursor || null; // base64(createdAt:id)
+  const cursor = query.cursor || null; // opaque base64url(JSON); decode with decodeCursorFilter()
   const direction = query.direction === 'forward' ? 'forward' : 'backward'; // default backward (newest first)
 
   return { cursor, limit, direction };
@@ -60,26 +60,32 @@ export function buildCursorMeta(items, cursor, limit, hasMore = null) {
 }
 
 /**
- * Encode cursor from item (expects { created_at, id } at minimum)
+ * Encode cursor from item (expects { created_at, id } at minimum).
+ *
+ * Payload is base64url(JSON) — NOT "timestamp:id": ISO timestamps contain ':'
+ * so a plain split() would corrupt both halves. JSON also preserves the id type.
  */
 export function encodeItemCursor(item) {
-  if (!item || !item.created_at || !item.id) return null;
+  if (!item || item.created_at == null || item.id == null) return null;
   const timestamp = item.created_at instanceof Date
     ? item.created_at.toISOString()
     : item.created_at;
-  return Buffer.from(`${timestamp}:${item.id}`).toString('base64');
+  const payload = JSON.stringify({ t: timestamp, id: item.id });
+  return Buffer.from(payload).toString('base64url');
 }
 
 /**
- * Decode cursor back to filter params for WHERE clause
+ * Decode cursor back to { timestamp, id } for the WHERE clause. null if invalid/tampered.
  */
 export function decodeCursorFilter(cursor) {
   if (!cursor) return null;
   try {
-    const decoded = Buffer.from(cursor, 'base64').toString('utf-8');
-    const [timestamp, id] = decoded.split(':');
-    return { timestamp, id };
-  } catch (e) {
+    const data = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf-8'));
+    if (!data || typeof data !== 'object' || data.t === undefined || data.id === undefined) {
+      return null;
+    }
+    return { timestamp: data.t, id: data.id };
+  } catch {
     return null;
   }
 }

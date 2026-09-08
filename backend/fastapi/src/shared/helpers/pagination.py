@@ -10,6 +10,7 @@ Usage in controller (FastAPI):
 """
 
 import base64
+import json
 from typing import Optional, Dict, Any, List
 from datetime import datetime
 
@@ -52,7 +53,7 @@ def parse_cursor_paging(
     """
     Parse cursor pagination params.
     Returns: (cursor_filter, limit, direction)
-    cursor_filter: {'timestamp': str, 'id': str} or None
+    cursor_filter: {'timestamp': str, 'id': int | str} or None
     """
     limit = min(max(int(limit) if limit else default_limit, 1), max_limit)
     direction = 'forward' if direction == 'forward' else 'backward'
@@ -95,32 +96,34 @@ def build_cursor_meta(
 
 def encode_item_cursor(item: Dict[str, Any]) -> Optional[str]:
     """
-    Encode cursor from item (expects { created_at, id } at minimum)
-    created_at can be datetime.datetime or str (ISO format)
+    Encode cursor from item (expects { created_at, id } at minimum).
+    created_at can be datetime.datetime or str (ISO format).
+
+    Payload is base64url(JSON) — NOT "timestamp:id": ISO timestamps contain ':'
+    so a plain split would corrupt both halves. JSON also preserves the id type.
     """
-    if not item or 'created_at' not in item or 'id' not in item:
+    if not item or item.get('created_at') is None or item.get('id') is None:
         return None
 
     timestamp = item['created_at']
     if isinstance(timestamp, datetime):
         timestamp = timestamp.isoformat()
 
-    payload = f"{timestamp}:{item['id']}"
-    return base64.b64encode(payload.encode()).decode()
+    payload = json.dumps({'t': timestamp, 'id': item['id']}, separators=(',', ':'))
+    return base64.urlsafe_b64encode(payload.encode()).decode()
 
 
-def decode_cursor(cursor: str) -> Optional[Dict[str, str]]:
-    """Decode cursor back to filter params for WHERE clause"""
+def decode_cursor(cursor: str) -> Optional[Dict[str, Any]]:
+    """Decode cursor back to {'timestamp', 'id'} for the WHERE clause. None if invalid."""
     if not cursor:
         return None
 
     try:
-        decoded = base64.b64decode(cursor).decode('utf-8')
-        parts = decoded.split(':', 1)
-        if len(parts) != 2:
+        decoded = base64.urlsafe_b64decode(cursor.encode()).decode('utf-8')
+        data = json.loads(decoded)
+        if not isinstance(data, dict) or 't' not in data or 'id' not in data:
             return None
-        timestamp, item_id = parts
-        return {'timestamp': timestamp, 'id': item_id}
-    except Exception as e:
-        # Invalid cursor format
+        return {'timestamp': data['t'], 'id': data['id']}
+    except Exception:
+        # Invalid / tampered cursor
         return None
