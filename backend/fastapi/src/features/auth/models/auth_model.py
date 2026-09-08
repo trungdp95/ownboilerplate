@@ -8,6 +8,12 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional, Dict, Any
 
 
+def _utcnow() -> datetime:
+    """Naive UTC 'now'. The auth token tables use TIMESTAMP (without time zone)
+    and asyncpg rejects tz-aware datetimes for those columns."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
 async def find_user_by_email(email: str, db) -> Optional[Dict]:
     """Find user by email (including virtual users)"""
     row = await db.fetchrow("SELECT id, is_virtual FROM users WHERE email = $1", email)
@@ -51,7 +57,7 @@ async def create_user_with_verification(data: dict, db) -> tuple[Dict, str]:
     """
     # Generate verification token
     token = secrets.token_urlsafe(32)
-    expires_at = datetime.now(timezone.utc) + timedelta(hours=24)
+    expires_at = _utcnow() + timedelta(hours=24)
 
     # Start transaction
     async with db.transaction():
@@ -66,18 +72,19 @@ async def create_user_with_verification(data: dict, db) -> tuple[Dict, str]:
             data.get('username'),
             data.get('phone'),
             data.get('password_hash'),
-            data.get('role', 'user'),
+            data.get('role', 'BUYER'),
         )
 
-        # Create user profile
+        # Create user profile (account_type is NOT NULL — service maps it from role)
         user_id = user_row['id']
         await db.execute(
             """
-            INSERT INTO user_profiles (user_id, full_name, province_code)
-            VALUES ($1, $2, $3)
+            INSERT INTO user_profiles (user_id, full_name, account_type, province_code)
+            VALUES ($1, $2, $3, $4)
             """,
             user_id,
             data.get('full_name'),
+            data.get('account_type', 'buyer'),
             data.get('province_code'),
         )
 
@@ -151,30 +158,37 @@ async def find_google_login_user(email: str, picture: str, db) -> Optional[Dict]
 
 
 async def create_google_user(data: dict, db) -> Dict:
-    """Create user from Google OAuth"""
+    """Create user from Google OAuth (email is already verified by Google)"""
+    email = data.get('email')
+    username = data.get('username') or (email.split('@')[0] if email else None)
+
     async with db.transaction():
         # Create user
         user_row = await db.fetchrow(
             """
-            INSERT INTO users (email, username, role, is_virtual, email_verified)
-            VALUES ($1, $2, 'user', false, true)
+            INSERT INTO users (email, username, phone, role, is_virtual, email_verified, email_verified_at)
+            VALUES ($1, $2, $3, $4, false, true, now())
             RETURNING id, email, role, username, status, created_at
             """,
-            data.get('email'),
-            data.get('email').split('@')[0],  # username from email prefix
+            email,
+            username,
+            data.get('phone'),
+            data.get('role', 'BUYER'),
         )
 
         user_id = user_row['id']
 
-        # Create user profile
+        # Create user profile (account_type is NOT NULL — service maps it from role)
         await db.execute(
             """
-            INSERT INTO user_profiles (user_id, full_name, avatar_url)
-            VALUES ($1, $2, $3)
+            INSERT INTO user_profiles (user_id, full_name, avatar_url, account_type, province_code)
+            VALUES ($1, $2, $3, $4, $5)
             """,
             user_id,
-            data.get('name'),
-            data.get('picture'),
+            data.get('full_name'),
+            data.get('avatar_url'),
+            data.get('account_type', 'buyer'),
+            data.get('province_code'),
         )
 
     return dict(user_row)
@@ -182,7 +196,7 @@ async def create_google_user(data: dict, db) -> Dict:
 
 async def create_password_reset_otp(user_id, otp: str, db) -> None:
     """Create password reset OTP token"""
-    expires_at = datetime.now(timezone.utc) + timedelta(minutes=15)
+    expires_at = _utcnow() + timedelta(minutes=15)
 
     async with db.transaction():
         # Delete any existing unused tokens
@@ -210,7 +224,8 @@ async def find_valid_otp(email: str, otp: str, db) -> Optional[Dict]:
         SELECT prt.id, prt.user_id
         FROM password_reset_tokens prt
         JOIN users u ON u.id = prt.user_id
-        WHERE u.email = $1 AND prt.token = $2 AND prt.used_at IS NULL AND prt.expires_at > now()
+        WHERE u.email = $1 AND prt.token = $2 AND prt.used_at IS NULL
+              AND prt.expires_at > (now() AT TIME ZONE 'UTC')
         """,
         email,
         otp,
@@ -235,7 +250,8 @@ async def mark_otp_used(token_id, db) -> None:
 async def find_valid_email_token(token: str, db) -> Optional[Dict]:
     """Find valid email verification token"""
     row = await db.fetchrow(
-        "SELECT user_id FROM email_verification_tokens WHERE token = $1 AND expires_at > now()",
+        "SELECT user_id FROM email_verification_tokens WHERE token = $1 "
+        "AND expires_at > (now() AT TIME ZONE 'UTC')",
         token,
     )
     return dict(row) if row else None
@@ -268,7 +284,7 @@ async def find_user_for_resend(email: str, db) -> Optional[Dict]:
 async def replace_verification_token(user_id, db) -> str:
     """Delete old verification token and create new one"""
     token = secrets.token_urlsafe(32)
-    expires_at = datetime.now(timezone.utc) + timedelta(hours=24)
+    expires_at = _utcnow() + timedelta(hours=24)
 
     async with db.transaction():
         await db.execute("DELETE FROM email_verification_tokens WHERE user_id = $1", user_id)

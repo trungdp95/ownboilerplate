@@ -11,8 +11,9 @@ async def revoke_access_token(user_id, jti: str, expires_at, db) -> None:
     if not db:
         return
 
-    # Clean up expired entries first
-    await db.execute("DELETE FROM revoked_access_tokens WHERE expires_at < now()")
+    # Clean up expired entries first. expires_at is stored as naive UTC (see
+    # auth model _utcnow), so compare against UTC wall time, not session-local now().
+    await db.execute("DELETE FROM revoked_access_tokens WHERE expires_at < (now() AT TIME ZONE 'UTC')")
 
     # Insert revoked token (skip duplicate)
     await db.execute(
@@ -33,7 +34,7 @@ async def is_access_token_revoked(jti: str, db) -> bool:
         return False
 
     row = await db.fetchrow(
-        "SELECT 1 FROM revoked_access_tokens WHERE jti = $1 AND expires_at > now()",
+        "SELECT 1 FROM revoked_access_tokens WHERE jti = $1 AND expires_at > (now() AT TIME ZONE 'UTC')",
         jti,
     )
     return row is not None

@@ -76,13 +76,33 @@ def _sign_access_token(user: dict) -> str:
 async def _issue_refresh_token(user_id, db) -> str:
     raw = secrets.token_hex(64)
     token_hash = hashlib.sha256(raw.encode()).hexdigest()
-    expires_at = datetime.now(timezone.utc) + timedelta(milliseconds=REFRESH_TOKEN_TTL_MS)
+    expires_at = _utcnow() + timedelta(milliseconds=REFRESH_TOKEN_TTL_MS)
     await save_refresh_token(user_id, token_hash, expires_at, db)
     return raw  # gửi raw về client; DB chỉ lưu hash
 
 
 def _phone_digits(phone: Any) -> int:
     return int("".join(ch for ch in str(phone) if ch.isdigit()))
+
+
+def _account_type_from_role(role: Any) -> str:
+    """user_profiles.account_type is NOT NULL ('buyer' | 'agent'). Map it from role;
+    apps with more roles can override this mapping."""
+    return "agent" if str(role or "").strip().upper() == "AGENT" else "buyer"
+
+
+def _utcnow() -> datetime:
+    """Naive UTC 'now'. Auth token tables use TIMESTAMP (without time zone) and
+    asyncpg rejects tz-aware datetimes for those columns."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def _as_aware(dt):
+    """Normalize a datetime coming from a naive TIMESTAMP column to tz-aware UTC
+    so it can be compared with datetime.now(timezone.utc)."""
+    if dt is not None and dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt
 
 
 _google_http = google_requests.Request()
@@ -109,14 +129,16 @@ async def register(data: dict, db) -> dict:
             raise ConflictError("Số điện thoại đã được sử dụng.")
 
     password_hash = bcrypt.hashpw(data["password"].encode(), bcrypt.gensalt(rounds=12)).decode()
+    role = data.get("role", "BUYER")
     user, verify_token = await create_user_with_verification({
         "email": data["email"],
         "password_hash": password_hash,
-        "role": data.get("role", "BUYER"),
+        "role": role,
         "username": username,
-        "phone": phone,
+        "phone": _phone_digits(phone) if phone else None,
         "full_name": data["full_name"],
         "province_code": data.get("province_code"),
+        "account_type": _account_type_from_role(role),
     }, db)
 
     # NOTE: Implement email sending
@@ -199,7 +221,7 @@ async def google_auth(credential: str, db) -> dict:
     return {"token": access_token, "refresh_token": refresh_token, "user": user}
 
 
-async def complete_google_signup(data: dict) -> dict:
+async def complete_google_signup(data: dict, db) -> dict:
     try:
         payload = jwt.decode(data.get("pending_token", ""), JWT_SECRET, algorithms=[JWT_ALGORITHM])
     except jwt.InvalidTokenError:
@@ -211,28 +233,30 @@ async def complete_google_signup(data: dict) -> dict:
     if not phone:
         raise BadRequestError("Vui lòng nhập số điện thoại.")
     phone_digits = _phone_digits(phone)
-    if await find_real_user_by_phone(phone_digits):
+    if await find_real_user_by_phone(phone_digits, db):
         raise ConflictError("Số điện thoại đã được sử dụng.")
     username = data.get("username")
-    if username and await find_real_user_by_username(username):
+    if username and await find_real_user_by_username(username, db):
         raise ConflictError("Tên người dùng đã tồn tại.")
 
+    role = data.get("role", "BUYER")
     user = await create_google_user({
         "email": payload["email"],
         "full_name": data["full_name"],
         "avatar_url": payload.get("picture"),
-        "phone": phone,
-        "role": data.get("role", "BUYER"),
+        "phone": phone_digits,
+        "role": role,
         "username": username,
         "province_code": data.get("province_code"),
-    })
+        "account_type": _account_type_from_role(role),
+    }, db)
 
     access_token = _sign_access_token(user)
-    refresh_token = await _issue_refresh_token(user["id"])
+    refresh_token = await _issue_refresh_token(user["id"], db)
     return {"token": access_token, "refresh_token": refresh_token, "user": user}
 
 
-async def google_auth_code(code: str, redirect_uri: str) -> dict:
+async def google_auth_code(code: str, redirect_uri: str, db) -> dict:
     """Authorization code flow: exchange code for id_token, then authenticate."""
     async with httpx.AsyncClient() as client:
         resp = await client.post(
@@ -252,79 +276,79 @@ async def google_auth_code(code: str, redirect_uri: str) -> dict:
         raise BadRequestError("Không thể xác thực với Google. Vui lòng thử lại.")
 
     # Reuse existing verification logic
-    return await google_auth(token_data["id_token"])
+    return await google_auth(token_data["id_token"], db)
 
 
-async def forgot_password(email: str) -> None:
-    user = await find_user_by_email(email)
+async def forgot_password(email: str, db) -> None:
+    user = await find_user_by_email(email, db)
     if not user:
         return  # không tiết lộ email có tồn tại hay không
     otp = str(secrets.randbelow(900000) + 100000)
-    await create_password_reset_otp(user["id"], otp)
+    await create_password_reset_otp(user["id"], otp, db)
     # NOTE: Implement email sending
     # await send_otp_email(email, otp)
 
 
-async def reset_password(email: str, otp: str, new_password: str) -> dict:
-    token_row = await find_valid_otp(email, otp)
+async def reset_password(email: str, otp: str, new_password: str, db) -> dict:
+    token_row = await find_valid_otp(email, otp, db)
     if not token_row:
         raise BadRequestError("Mã OTP không đúng hoặc đã hết hạn.")
     password_hash = bcrypt.hashpw(new_password.encode(), bcrypt.gensalt(rounds=12)).decode()
-    await update_password(token_row["user_id"], password_hash)
-    await mark_otp_used(token_row["id"])
+    await update_password(token_row["user_id"], password_hash, db)
+    await mark_otp_used(token_row["id"], db)
     return {"message": "Đặt lại mật khẩu thành công."}
 
 
-async def verify_email(token: str) -> dict:
-    row = await find_valid_email_token(token)
+async def verify_email(token: str, db) -> dict:
+    row = await find_valid_email_token(token, db)
     if not row:
         raise BadRequestError("Token không hợp lệ hoặc đã hết hạn.")
-    await mark_email_verified(row["user_id"], token)
+    await mark_email_verified(row["user_id"], token, db)
     return {"message": "Email đã được xác nhận thành công. Bây giờ bạn có thể đăng nhập."}
 
 
-async def resend_verification(email: str) -> dict | None:
-    user = await find_user_for_resend(email)
+async def resend_verification(email: str, db) -> dict | None:
+    user = await find_user_for_resend(email, db)
     if not user:
         return None  # không tiết lộ email có tồn tại hay không
     if user["email_verified"]:
         return {"alreadyVerified": True}
-    verify_token = await replace_verification_token(user["id"])
+    verify_token = await replace_verification_token(user["id"], db)
     # NOTE: Implement email sending
     # await send_verification_email(email, user.get("full_name") or "Người dùng", verify_token)
     return None
 
 
-async def get_me(user_id):
-    return await fetch_current_user(user_id)
+async def get_me(user_id, db):
+    return await fetch_current_user(user_id, db)
 
 
-async def refresh_access_token(raw_refresh_token: str) -> dict:
+async def refresh_access_token(raw_refresh_token: str, db) -> dict:
     token_hash = hashlib.sha256(raw_refresh_token.encode()).hexdigest()
-    row = await find_refresh_token(token_hash)
+    row = await find_refresh_token(token_hash, db)
 
     if not row:
         raise UnauthorizedError("Refresh token không hợp lệ.")
     if row.get("revoked_at"):
         raise UnauthorizedError("Refresh token đã bị thu hồi.")
-    if row["expires_at"] < datetime.now(timezone.utc):
+    if _as_aware(row["expires_at"]) < datetime.now(timezone.utc):
         raise UnauthorizedError("Refresh token đã hết hạn.")
 
     # Rotate: thu hồi token cũ, cấp token mới
-    await revoke_refresh_token(token_hash)
-    user = await fetch_current_user(row["user_id"])
+    await revoke_refresh_token(token_hash, db)
+    user = await fetch_current_user(row["user_id"], db)
     if not user or user.get("status") != "ACTIVE":
         raise ForbiddenError("Tài khoản không hợp lệ.")
 
     access_token = _sign_access_token(user)
-    new_refresh_token = await _issue_refresh_token(user["id"])
+    new_refresh_token = await _issue_refresh_token(user["id"], db)
     return {"token": access_token, "refresh_token": new_refresh_token}
 
 
 # ── Logout ────────────────────────────────────────────────────────────────────
 
 
-async def _revoke_access_token_if_present(raw_access_token: Optional[str]) -> None:
+async def _revoke_access_token_if_present(raw_access_token: Optional[str], db) -> None:
     """Revoke access token ngay lập tức (jti blacklist) — không để token sống sót
     tới hết TTL sau khi user đã logout. Token hết hạn/giả → bỏ qua im lặng."""
     if not raw_access_token:
@@ -333,24 +357,26 @@ async def _revoke_access_token_if_present(raw_access_token: Optional[str]) -> No
         payload = jwt.decode(raw_access_token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
         jti = payload.get("jti")
         if jti:
-            expires_at = datetime.fromtimestamp(payload["exp"], tz=timezone.utc) if payload.get("exp") else (
-                datetime.now(timezone.utc) + timedelta(minutes=15)
+            expires_at = (
+                datetime.fromtimestamp(payload["exp"], tz=timezone.utc).replace(tzinfo=None)
+                if payload.get("exp")
+                else _utcnow() + timedelta(minutes=15)
             )
-            await revoke_access_token(payload.get("id"), jti, expires_at)
+            await revoke_access_token(payload.get("id"), jti, expires_at, db)
     except Exception:
         # access token đã hết hạn/không hợp lệ → không cần thu hồi.
         pass
 
 
-async def logout_user(raw_refresh_token: Optional[str], raw_access_token: Optional[str]) -> None:
+async def logout_user(raw_refresh_token: Optional[str], raw_access_token: Optional[str], db) -> None:
     if raw_refresh_token:
         token_hash = hashlib.sha256(raw_refresh_token.encode()).hexdigest()
-        await revoke_refresh_token(token_hash)
-    await _revoke_access_token_if_present(raw_access_token)
+        await revoke_refresh_token(token_hash, db)
+    await _revoke_access_token_if_present(raw_access_token, db)
 
 
-async def logout_all_user(user_id, raw_access_token: Optional[str]) -> None:
+async def logout_all_user(user_id, raw_access_token: Optional[str], db) -> None:
     """Đăng xuất khỏi MỌI thiết bị: thu hồi toàn bộ refresh token + access token
     đang được dùng. Các access token đã phát hành trước đó hết hạn trong 15 phút."""
-    await revoke_all_user_refresh_tokens(user_id)
-    await _revoke_access_token_if_present(raw_access_token)
+    await revoke_all_user_refresh_tokens(user_id, db)
+    await _revoke_access_token_if_present(raw_access_token, db)

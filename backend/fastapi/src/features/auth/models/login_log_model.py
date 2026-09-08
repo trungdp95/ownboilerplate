@@ -17,8 +17,8 @@ def _get_client_ip(request: Request) -> str:
 
 
 def _get_user_agent(request: Request) -> str:
-    """Extract user agent from request"""
-    return request.headers.get("user-agent", "unknown")[:500]  # Limit to 500 chars
+    """Extract user agent from request (login_logs.user_agent is VARCHAR(255))"""
+    return request.headers.get("user-agent", "unknown")[:255]
 
 
 async def record_login(user_id, request: Request, method: str = "password", db=None) -> None:
@@ -53,7 +53,7 @@ async def get_login_frequency(period_days: int = 30, limit: int = 20, db=None) -
                MAX(ll.created_at) AS last_login
         FROM login_logs ll
         JOIN user_profiles up ON up.user_id = ll.user_id
-        WHERE ll.created_at >= now() - ($1 || ' days')::interval
+        WHERE ll.created_at >= now() - make_interval(days => $1)
         GROUP BY ll.user_id, up.full_name, up.avatar_url
         ORDER BY login_count DESC
         LIMIT $2

@@ -26,26 +26,24 @@ class CacheStore:
         self.store: Dict[str, Dict[str, Any]] = {}
         self.hits = 0
         self.misses = 0
-
-        # Cleanup task every 5 minutes (in production, use FastAPI background tasks)
-        import asyncio
-        asyncio.create_task(self._cleanup_loop())
-
-    async def _cleanup_loop(self):
-        """Clean up expired entries periodically"""
-        while True:
-            try:
-                await asyncio.sleep(5 * 60)  # 5 minutes
-                self.cleanup_expired()
-            except Exception as e:
-                print(f"[cache] cleanup error: {e}")
+        self._last_sweep = time.time()
+        # NOTE: no background task is started here — this object is created at
+        # import time, when there is no running event loop. Expired entries are
+        # swept opportunistically on writes; call start_cache_cleanup() from the
+        # app lifespan if you want a dedicated periodic sweep.
 
     def cleanup_expired(self):
         """Remove expired entries"""
         now = time.time()
+        self._last_sweep = now
         expired_keys = [k for k, v in self.store.items() if v['expires_at'] < now]
         for key in expired_keys:
             del self.store[key]
+
+    def _maybe_sweep(self):
+        """Sweep expired entries at most once every 5 minutes (cheap, sync)."""
+        if time.time() - self._last_sweep > 5 * 60:
+            self.cleanup_expired()
 
     def get(self, key: str) -> Optional[Dict]:
         """Get from cache if not expired"""
@@ -64,6 +62,7 @@ class CacheStore:
 
     def set(self, key: str, data: Any, ttl_seconds: int, tags: Optional[Set[str]] = None):
         """Store in cache with TTL and optional tags"""
+        self._maybe_sweep()
         self.store[key] = {
             'data': data,
             'expires_at': time.time() + ttl_seconds,
@@ -89,6 +88,7 @@ class CacheStore:
         self.store.clear()
         self.hits = 0
         self.misses = 0
+        self._last_sweep = time.time()
 
     def get_stats(self) -> Dict[str, Any]:
         """Get cache statistics"""
@@ -182,3 +182,22 @@ def cache_for_headers(seconds: int) -> Dict[str, str]:
     return {
         'Cache-Control': f'public, max-age={seconds}, stale-while-revalidate={seconds * 10}',
     }
+
+
+async def start_cache_cleanup(interval_seconds: int = 5 * 60) -> None:
+    """Optional periodic sweep — schedule from the app lifespan, e.g.:
+
+        @asynccontextmanager
+        async def lifespan(app):
+            task = asyncio.create_task(start_cache_cleanup())
+            yield
+            task.cancel()
+    """
+    import asyncio
+
+    while True:
+        await asyncio.sleep(interval_seconds)
+        try:
+            get_cache_store().cleanup_expired()
+        except Exception as e:  # noqa: BLE001
+            print(f"[cache] cleanup error: {e}")
