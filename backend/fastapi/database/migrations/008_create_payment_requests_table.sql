@@ -4,7 +4,7 @@
 
 CREATE TABLE IF NOT EXISTS payment_requests (
   id                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id               UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_id               INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   plan_code             VARCHAR(50) NOT NULL,
   days                  INTEGER NOT NULL,
   amount                NUMERIC(12,0) NOT NULL,
@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS payment_requests (
   transaction_id        BIGINT,
   resource_id           UUID, -- ID of created resource (subscription, listing, etc.)
   payload               JSONB NOT NULL DEFAULT '{}',
-  created_by            UUID REFERENCES users(id),
+  created_by            INTEGER REFERENCES users(id),
   created_at            TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
