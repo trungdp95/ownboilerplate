@@ -41,7 +41,7 @@
 | A6 | **FE: `core/socket`** | `~/frontendMVP/lib/socket.ts`, `lib/socketClient.ts` | `frontend/src/core/socket` | client socket + JWT handshake + reconnect. Boilerplate đã có 1 phần (notifications dùng) — hoàn thiện thành layer chung cho messages/presence. |
 | A7 | **FE: `core/utils`** | `~/frontendMVP/lib/utils/{format,dateFormatters,slugify,parseSlug}`, `features/feed/utils/timeAgo` | `frontend/src/core/utils` | `timeAgo`, `formatCurrency`/`fmtVnd`, `slugify`, `parseSlug`. Nhiều feature FE phụ thuộc. |
 | A8 | **FE: data-fetching pattern** | `~/frontendMVP/lib/query/{keys,fetcher,providers,usePaymentPoll}` | `frontend/src/core/query` | quyết định: giữ fetch thủ công (hiện tại) hay adopt TanStack Query như MVP. **Khuyến nghị**: adopt TanStack Query — MVP đã chứng minh và nhiều hook bên dưới dựa vào nó. |
-| A9 🟡 | **FastAPI: đóng gap Phase 0** | `EXTRACTION_PLAN §0.1–0.2` | `backend/fastapi` | implement auth models bằng asyncpg (bỏ ~39 `NotImplementedError`); port notifications/plans/upload/core-socket + migrations `010–016`. **Chặn** mọi việc "cùng contract 2 stack" bên dưới. |
+| A9 ✅ | **FastAPI: đóng gap Phase 0** | `EXTRACTION_PLAN §0.1–0.2` | `backend/fastapi` | **DONE 2026-09-10** — migrations `010–022` (giống nodejs); port profile, i18n, notifications, messages, plans, upload, core/socket (python-socketio). Xem `backend/fastapi/PORT_STATUS.md`. Khác biệt: upload dùng asyncio task thay BullMQ; FCM/firebase-admin optional; socket Redis adapter chưa port. Chưa E2E (không có DB/deps trong env). |
 
 ---
 

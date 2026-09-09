@@ -28,6 +28,8 @@ from features.notifications.routes.notification_router import router as notifica
 from features.notifications.routes.device_router import router as device_router
 from features.messages.routes.message_router import router as message_router
 from features.plans.routes.plan_router import router as plan_router
+from features.upload.routes.upload_router import router as upload_router
+from features.upload.services.cleanup_job import start_cleanup_job
 
 # Socket.IO infra + feature socket handlers (import để đăng ký event, side-effect)
 from core.socket.server import init_socket
@@ -40,6 +42,7 @@ load_dotenv()
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await init_pool()
+    start_cleanup_job()  # upload: dọn temp_uploads mồ côi định kỳ
     yield
     await close_pool()
 
@@ -85,6 +88,7 @@ def create_app() -> FastAPI:
     app.include_router(device_router)
     app.include_router(message_router)
     app.include_router(plan_router)
+    app.include_router(upload_router)
 
     # Socket.IO — mount tại /socket.io
     init_socket(app)
