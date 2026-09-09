@@ -31,7 +31,9 @@
 
 - **Chưa E2E**: môi trường bóc không có PostgreSQL, Redis, cũng không cài được deps
   (`pip` không có). Mới syntax-check (`compileall`). Cần chạy thật ở máy có hạ tầng.
-- `smoke_test.py` còn cũ (ghi "models là stub") — cần viết lại cho các feature mới.
+- `smoke_test.py` đã cập nhật (wiring test ~48 case, mọi router mới) — nhưng cần
+  `pip install -r requirements.txt` mới chạy được (thiếu deps → exit 2). Vẫn cần
+  smoke test có DB thật cho business logic.
 - Socket.io Redis adapter (multi-instance) chưa port.
 - upload: watermark, multi-instance recover/reconcile chưa port (BullMQ-specific).
 - `core/config/plans.py` còn nội dung domain (giữ khớp nodejs) — app tự thay.
