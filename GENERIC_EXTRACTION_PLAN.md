@@ -50,7 +50,7 @@
 Mỗi mục: **Nguồn BE → **`~/backend`; **Nguồn FE → **`~/frontendMVP`; đích `backend/{nodejs,fastapi}` + `frontend`.
 DoD chung: xem checklist cuối file.
 
-### B1 — `activity` (interactions, polymorphic tracking)
+### B1 — `activity` (interactions, polymorphic tracking) — ✅ BE DONE (nodejs + fastapi, 2026-09-09; E2E DB pending)
 - **BE nguồn**: `routes/interactions.js` (inline). Bảng `interactions(user_id, target_type, target_id, action, created_at)`.
 - **Bóc**: `trackActivity(userId, entityType, entityId, action)` export cho feature khác gọi;
   `GET /activity/stats/:entityType/:entityId`, `GET /activity/trending?entity_type=&period_hours=&limit=`.
