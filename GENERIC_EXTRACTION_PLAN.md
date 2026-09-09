@@ -85,7 +85,7 @@ DoD chung: xem checklist cuối file.
 - **FE**: `shared/components/ReportDialog` (props `reasons`, `onSubmit`) + `features/reports/hooks/useReport`. Container gọi từ context menu bất kỳ entity nào.
 - **Phụ thuộc**: A2, A4, notification.
 
-### B5 — `comments` (polymorphic, threaded 1 cấp) — *Phase 2.3 bản cũ*
+### B5 — `comments` (polymorphic, threaded 1 cấp) — ⏭️ SKIPPED (theo yêu cầu — bỏ comment)
 - **BE nguồn**: `routes/comments.js`, `controllers/comments/commentsController.js`, `services/commentService.js`, `models/commentModel.js` → bảng `property_comments`.
   **Nguồn có 3 bảng gần trùng**: `property_comments`, `post_comments`, `video_comments` → **gộp thành 1**.
 - **FE nguồn**: `features/comments/**` (CommentSheet, CommentItem nested 1 cấp + like + verified, CommentInput auto-grow) — hiện toàn mock, chưa nối API.
@@ -96,7 +96,7 @@ DoD chung: xem checklist cuối file.
 - **FE**: `features/comments` — `CommentThread/CommentItem/CommentComposer` (dumb, đẩy chung phần input với messages `useThreadInput`) + `useComments(entityType, entityId)` optimistic add. `timeAgo` từ A7.
 - **Phụ thuộc**: A1, A2, notification.
 
-### B6 — `ratings` (reviews + agent_ratings GỘP) — *Phase 2.4 bản cũ*
+### B6 — `ratings` (reviews + agent_ratings GỘP) — ✅ BE DONE (nodejs + fastapi, 2026-09-09; migration 021, 1 bảng polymorphic + upsert, summary endpoint, A4 audit + notify wired; FE + E2E DB pending)
 - **BE nguồn**: `routes/reviews.js` + `services/reviewService.js` → `property_reviews(property_id, reviewed_user_id, reviewer_id, rating, content)` UNIQUE(property_id, reviewer_id);
   `routes/agent_ratings.js` (inline) → `agent_ratings(agent_id, reviewer_id, property_id, rating, review, tags)` UNIQUE(agent_id, reviewer_id, property_id), cache vào `user_profiles.avg_rating/rating_count`.
 - **FE nguồn**: `features/agent-profile/components/ReputationStars.tsx` (đọc; 5 sao theo `Math.round`).
