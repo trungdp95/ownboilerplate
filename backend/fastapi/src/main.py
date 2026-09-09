@@ -27,6 +27,7 @@ from features.i18n.routes.i18n_router import router as i18n_router
 from features.notifications.routes.notification_router import router as notification_router
 from features.notifications.routes.device_router import router as device_router
 from features.messages.routes.message_router import router as message_router
+from features.plans.routes.plan_router import router as plan_router
 
 # Socket.IO infra + feature socket handlers (import để đăng ký event, side-effect)
 from core.socket.server import init_socket
@@ -83,6 +84,7 @@ def create_app() -> FastAPI:
     app.include_router(notification_router)
     app.include_router(device_router)
     app.include_router(message_router)
+    app.include_router(plan_router)
 
     # Socket.IO — mount tại /socket.io
     init_socket(app)
