@@ -1,14 +1,19 @@
 import * as service from '../services/blockService.js';
+import { logEvent } from '../../audit/index.js';
 
 export async function blockUser(req, res, next) {
   try {
-    return res.status(201).json(await service.blockUser(req.user.id, req.params.userId));
+    const result = await service.blockUser(req.user.id, req.params.userId);
+    logEvent(req.user.id, 'block.create', { entityType: 'user', entityId: req.params.userId, ip: req.ip });
+    return res.status(201).json(result);
   } catch (error) { return next(error); }
 }
 
 export async function unblockUser(req, res, next) {
   try {
-    return res.json(await service.unblockUser(req.user.id, req.params.userId));
+    const result = await service.unblockUser(req.user.id, req.params.userId);
+    logEvent(req.user.id, 'block.delete', { entityType: 'user', entityId: req.params.userId, ip: req.ip });
+    return res.json(result);
   } catch (error) { return next(error); }
 }
 

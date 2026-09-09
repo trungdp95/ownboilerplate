@@ -12,6 +12,7 @@ import profileRoutes from './features/profile/routes/profileRoutes.js';
 import messageRoutes from './features/messages/routes/messageRoutes.js';
 import { activityRoutes } from './features/activity/index.js';
 import { blockRoutes } from './features/blocks/index.js';
+import { auditRoutes } from './features/audit/index.js';
 import { languageMiddleware } from './features/i18n/middleware/languageMiddleware.js';
 import { errorHandler, notFoundHandler } from './core/middleware/errorHandler.js';
 
@@ -47,6 +48,7 @@ app.use('/users', profileRoutes);
 app.use('/messages', messageRoutes);
 app.use('/activity', activityRoutes);
 app.use('/blocks', blockRoutes);
+app.use('/audit', auditRoutes);
 
 // Health check
 app.get('/health', (req, res) => {
