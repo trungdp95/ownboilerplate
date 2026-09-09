@@ -1,0 +1,8 @@
+{
+  "error.unauthorized": "Your session has expired.",
+  "error.forbidden": "You do not have permission to perform this action.",
+  "error.not_found": "The requested resource was not found.",
+  "error.server": "An internal server error occurred.",
+  "validation.invalid_language": "The selected language is not supported.",
+  "success.updated": "Updated successfully."
+}

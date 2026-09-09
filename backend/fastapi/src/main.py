@@ -22,6 +22,8 @@ from features.audit.routes.audit_router import router as audit_router
 from features.reports.routes.report_router import router as reports_router
 from features.ratings.routes.rating_router import router as ratings_router
 from features.feedback.routes.feedback_router import router as feedback_router
+from features.profile.routes.profile_router import router as profile_router
+from features.i18n.routes.i18n_router import router as i18n_router
 
 load_dotenv()
 
@@ -68,6 +70,8 @@ def create_app() -> FastAPI:
     app.include_router(reports_router)
     app.include_router(ratings_router)
     app.include_router(feedback_router)
+    app.include_router(profile_router)
+    app.include_router(i18n_router)
 
     # Health check
     @app.get("/health")
