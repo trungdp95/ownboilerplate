@@ -15,4 +15,4 @@ router.add_api_route("/stats/{entity_type}/{entity_id}", get_stats, methods=["GE
 
 # Authenticated (guard đã gắn trong controller qua Depends)
 router.add_api_route("/history", get_history, methods=["GET"])
-router.add_api_route("/", record_event, methods=["POST"])
+router.add_api_route("", record_event, methods=["POST"], status_code=201)

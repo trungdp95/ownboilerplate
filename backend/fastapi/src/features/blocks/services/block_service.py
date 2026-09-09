@@ -66,7 +66,7 @@ async def filter_blocked(
     if not items or not viewer_id:
         return items
     if get_id is None:
-        get_id = lambda it: it.get("user_id", it.get("id"))  # noqa: E731
+        get_id = lambda it: it.get("user_id") if it.get("user_id") is not None else it.get("id")  # noqa: E731
     ids = list({int(get_id(it)) for it in items if get_id(it) is not None})
     try:
         blocked = await model.blocked_ids_among(int(viewer_id), ids, db)
