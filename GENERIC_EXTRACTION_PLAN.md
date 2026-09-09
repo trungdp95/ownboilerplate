@@ -75,7 +75,7 @@ DoD chung: xem checklist cuối file.
 - **Migration mới**: `019_create_feedback`.
 - **FE**: `shared/components/FeedbackDialog` (dumb) + `features/feedback/hooks/useFeedback`.
 
-### B4 — `reports` (abuse report + moderation queue) — *Phase 2.5 bản cũ*
+### B4 — `reports` (abuse report + moderation queue) — ✅ BE DONE (nodejs + fastapi, 2026-09-09; migration 020, entity_type/entity_id, A4 audit + notify reporter wired; FE + E2E DB pending)
 - **BE nguồn**: `routes/reports.js`, `controllers/reports/*`, `services/reportService.js`, `models/reportModel.js`.
   Bảng `reports(reporter_id, reported_user_id, property_id, reason, description, status, resolved_by, resolution_notes)` — CHECK `reported_user_id` XOR `property_id`.
 - **FE nguồn**: `features/agent-profile/components/ReportDialog.tsx` (bottom-sheet chọn lý do + mô tả).
