@@ -68,7 +68,7 @@ DoD chung: xem checklist cuối file.
 - **Migration mới**: `018_create_user_blocks`.
 - **FE**: `features/blocks/hooks/useBlock` (optimistic) + nút trong context menu (dùng `ContextMenu` đã có).
 
-### B3 — `feedback` (góp ý app)
+### B3 — `feedback` (góp ý app) — ✅ BE DONE (nodejs + fastapi, 2026-09-09; migration 022, POST/mine/admin list/patch, A4 audit; image_url passthrough qua upload; FE + E2E DB pending)
 - **BE nguồn**: `routes/feedback.js` (inline). Bảng `feedback(user_id, type, content, image_url, created_at)`; admin đọc qua `routes/admin/feedback.js`.
 - **FE nguồn**: `features/home/components/FeedbackDialog.tsx`, `features/save-feedback/**`.
 - **Bóc gần nguyên**: `POST /feedback` (type `suggestion|bug|feature`), `POST /feedback/image` (dùng feature upload), admin `GET /feedback`.

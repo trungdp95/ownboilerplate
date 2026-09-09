@@ -15,6 +15,7 @@ import { blockRoutes } from './features/blocks/index.js';
 import { auditRoutes } from './features/audit/index.js';
 import { reportRoutes } from './features/reports/index.js';
 import { ratingRoutes } from './features/ratings/index.js';
+import { feedbackRoutes } from './features/feedback/index.js';
 import { languageMiddleware } from './features/i18n/middleware/languageMiddleware.js';
 import { errorHandler, notFoundHandler } from './core/middleware/errorHandler.js';
 
@@ -53,6 +54,7 @@ app.use('/blocks', blockRoutes);
 app.use('/audit', auditRoutes);
 app.use('/reports', reportRoutes);
 app.use('/ratings', ratingRoutes);
+app.use('/feedback', feedbackRoutes);
 
 // Health check
 app.get('/health', (req, res) => {
