@@ -90,9 +90,6 @@ def create_app() -> FastAPI:
     app.include_router(plan_router)
     app.include_router(upload_router)
 
-    # Socket.IO — mount tại /socket.io
-    init_socket(app)
-
     # Health check
     @app.get("/health")
     async def health():
@@ -101,7 +98,10 @@ def create_app() -> FastAPI:
     return app
 
 
-app = create_app()
+fastapi_app = create_app()
+# `app` = Socket.IO ASGI (phục vụ /socket.io/, còn lại forward sang FastAPI).
+# Test/TestClient dùng `fastapi_app`.
+app = init_socket(fastapi_app)
 
 
 if __name__ == "__main__":

@@ -76,7 +76,8 @@ import main  # noqa: E402
 # raise_server_exceptions=False: với Starlette 1.x, catch-all Exception handler
 # (ServerErrorMiddleware) vẫn re-raise nên body của response 500 sẽ rỗng trong
 # TestClient — chỉ assert status cho các case đó.
-client = TestClient(main.app, raise_server_exceptions=False)
+# main.app giờ là Socket.IO ASGI wrapper — TestClient dùng FastAPI app gốc.
+client = TestClient(getattr(main, "fastapi_app", main.app), raise_server_exceptions=False)
 
 results = []
 

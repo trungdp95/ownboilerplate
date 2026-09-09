@@ -37,7 +37,7 @@ async def create_notification(
         actor = await model.fetch_actor(actor_id, db) if actor_id else None
         notification = {**row, "actor": actor or None}
 
-        await emit_to_user(user_id, "notification:new", notification)
+        await emit_to_user(user_id, "notification:new", _jsonable(notification))
 
         push_suppressed = type_ == "message" and is_on_messages_tab(user_id)
         if not skip_push and not push_suppressed:
@@ -50,6 +50,22 @@ async def create_notification(
     except Exception as err:  # noqa: BLE001
         print(f"Create notification error: {err}")
         return None
+
+
+def _jsonable(value):
+    """Chuyển datetime/UUID -> str để emit qua socket JSON (python-socketio dùng json thuần)."""
+    from datetime import date, datetime
+    from uuid import UUID
+
+    if isinstance(value, dict):
+        return {k: _jsonable(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_jsonable(v) for v in value]
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    if isinstance(value, UUID):
+        return str(value)
+    return value
 
 
 async def _safe_push(user_id, payload):

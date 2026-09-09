@@ -122,7 +122,10 @@ async def disconnect(sid):
     mark_off_messages_tab(uid, sid)
 
 
-def init_socket(fastapi_app) -> None:
-    """Mount Socket.IO ASGI app tại /socket.io và set singleton."""
-    fastapi_app.mount("/socket.io", socketio.ASGIApp(sio, socketio_path=""))
+def init_socket(fastapi_app):
+    """Bọc FastAPI app bằng Socket.IO ASGI app (phục vụ /socket.io/, còn lại
+    forward sang FastAPI) và set singleton. Trả về ASGI app để uvicorn phục vụ.
+
+    TestClient vẫn dùng được `fastapi_app` gốc (không qua wrapper này)."""
     set_io(sio)
+    return socketio.ASGIApp(sio, other_asgi_app=fastapi_app, socketio_path="/socket.io")
