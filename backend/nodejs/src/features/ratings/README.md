@@ -26,7 +26,7 @@ UNIQUE `(subject_type, subject_id, reviewer_id)` → 1 người 1 đánh giá / 
 
 - **A4 audit**: `rating.create` / `rating.update` / `rating.delete`.
 - **notifications** (nodejs): báo cho user (subject='user') hoặc owner của entity khi nhận đánh giá.
-  > FastAPI chưa port notifications → chỉ ghi audit.
+  > FastAPI: đã port notifications (A9) — notify hoạt động cả 2 stack.
 
 ## Cache avg/count lên bảng chủ thể
 

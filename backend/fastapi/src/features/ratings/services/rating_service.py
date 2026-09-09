@@ -1,7 +1,4 @@
-"""Rating service — business logic. Mirror ratingService.js.
-
-Chưa port notifications sang FastAPI → bỏ notify subject, chỉ ghi audit.
-"""
+"""Rating service — business logic. Mirror ratingService.js."""
 
 import re
 
@@ -14,6 +11,7 @@ from shared.helpers.entity_resolver import (
 from shared.helpers.pagination import build_page_meta, parse_paging
 
 from features.audit.services import audit_service
+from features.notifications.services import notification_service
 from features.ratings.models import rating_model as model
 
 _UUID_RE = re.compile(
@@ -81,6 +79,12 @@ async def submit_rating(reviewer_id: int, body: dict, db) -> dict:
         entity_type=subject_type, entity_id=subject_id,
         meta={"rating_id": str(rated["id"]), "rating": score},
     )
+    notify_user_id = subject_id if subject_type == "user" else owner
+    if notify_user_id and str(notify_user_id) != str(reviewer_id):
+        await notification_service.create_notification(
+            notify_user_id, reviewer_id, "rating", rated["id"],
+            f"Bạn nhận được đánh giá {score} sao.", db,
+        )
     return {"rating": rated}
 
 

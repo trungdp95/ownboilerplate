@@ -1,7 +1,4 @@
-"""Report service — business logic. Mirror reportService.js.
-
-Chưa port notifications sang FastAPI nên bỏ bước notify reporter — chỉ ghi audit.
-"""
+"""Report service — business logic. Mirror reportService.js."""
 
 import re
 
@@ -11,6 +8,7 @@ from shared.helpers.entity_resolver import entity_exists, is_entity_type_valid
 from shared.helpers.pagination import build_page_meta, parse_paging
 
 from features.audit.services import audit_service
+from features.notifications.services import notification_service
 from features.reports.models import report_model as model
 
 _UUID_RE = re.compile(
@@ -99,4 +97,12 @@ async def review_report(report_id: str, reviewer_id: int, body: dict, db) -> dic
         entity_type=report["entity_type"], entity_id=report["entity_id"],
         meta={"report_id": str(report["id"]), "status": status},
     )
+    if status in ("resolved", "rejected"):
+        await notification_service.create_notification(
+            report["reporter_id"], reviewer_id, "report", report["id"],
+            "Báo cáo của bạn đã được xử lý."
+            if status == "resolved"
+            else "Báo cáo của bạn đã được xem xét và đóng lại.",
+            db,
+        )
     return {"message": "Đã cập nhật báo cáo.", "report": report}

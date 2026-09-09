@@ -24,6 +24,14 @@ from features.ratings.routes.rating_router import router as ratings_router
 from features.feedback.routes.feedback_router import router as feedback_router
 from features.profile.routes.profile_router import router as profile_router
 from features.i18n.routes.i18n_router import router as i18n_router
+from features.notifications.routes.notification_router import router as notification_router
+from features.notifications.routes.device_router import router as device_router
+from features.messages.routes.message_router import router as message_router
+
+# Socket.IO infra + feature socket handlers (import để đăng ký event, side-effect)
+from core.socket.server import init_socket
+import features.notifications.socket  # noqa: F401
+import features.messages.socket  # noqa: F401
 
 load_dotenv()
 
@@ -72,6 +80,12 @@ def create_app() -> FastAPI:
     app.include_router(feedback_router)
     app.include_router(profile_router)
     app.include_router(i18n_router)
+    app.include_router(notification_router)
+    app.include_router(device_router)
+    app.include_router(message_router)
+
+    # Socket.IO — mount tại /socket.io
+    init_socket(app)
 
     # Health check
     @app.get("/health")

@@ -28,7 +28,7 @@ Mỗi reporter chỉ 1 report `open` / entity (unique index) → trùng trả `4
 
 - **A4 audit**: `logEvent` cho `report.create` / `report.resolve` / `report.dismiss` / `report.reviewing`.
 - **notifications** (nodejs): báo cho reporter khi report được `resolve` / `dismiss`.
-  > FastAPI chưa port notifications → bỏ bước này, chỉ ghi audit.
+  > FastAPI: đã port notifications (A9) — notify reporter hoạt động cả 2 stack.
 
 ## Migration
 
