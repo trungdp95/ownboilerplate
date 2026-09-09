@@ -17,6 +17,7 @@ from features.auth.routes.auth_router import router as auth_router
 from features.payment.routes.payment_router import router as payment_router
 from features.payment.routes.webhook_router import router as webhook_router
 from features.activity.routes.activity_router import router as activity_router
+from features.blocks.routes.block_router import router as blocks_router
 
 load_dotenv()
 
@@ -58,6 +59,7 @@ def create_app() -> FastAPI:
     app.include_router(payment_router)
     app.include_router(webhook_router)
     app.include_router(activity_router)
+    app.include_router(blocks_router)
 
     # Health check
     @app.get("/health")

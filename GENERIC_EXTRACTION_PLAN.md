@@ -59,7 +59,7 @@ DoD chung: xem checklist cuối file.
 - **Migration mới**: `017_create_activity_table` (nodejs), tương ứng fastapi.
 - **Phụ thuộc**: A1. **Dùng bởi**: recommendations, trending, admin analytics.
 
-### B2 — `blocks` (user block-list)
+### B2 — `blocks` (user block-list) — ✅ BE DONE (nodejs + fastapi, 2026-09-09; messages+notifications wired on nodejs; E2E DB pending)
 - **BE nguồn**: `routes/blocks.js`, `controllers/blocks/blocksController.js`, `services/blockService.js`, `models/blockModel.js`. Bảng `user_blocks`.
 - **FE nguồn**: action block nằm trong `features/agent-profile/hooks/useProfileMenu.ts`.
 - **Bóc gần nguyên**: `GET /blocks`, `GET /blocks/check/:userId`, `POST /blocks/:userId`, `DELETE /blocks/:userId`.

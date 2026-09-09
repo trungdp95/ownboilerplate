@@ -1,5 +1,6 @@
-import { BadRequestError, NotFoundError } from '../../../shared/helpers/errors.js';
+import { BadRequestError, ForbiddenError, NotFoundError } from '../../../shared/helpers/errors.js';
 import { createNotification } from '../../notifications/services/notificationService.js';
+import { isBlockedEitherWay } from '../../blocks/index.js';
 import * as model from '../models/messageModel.js';
 
 function positiveInt(value, fallback, max) {
@@ -51,6 +52,9 @@ export async function sendMessage(currentUserId, rawReceiverId, rawContent) {
   const receiverId = parseUserId(rawReceiverId);
   if (Number(currentUserId) === receiverId) throw new BadRequestError('Cannot message yourself.');
   if (!(await model.findActiveUser(receiverId))) throw new NotFoundError('User not found.');
+  if (await isBlockedEitherWay(currentUserId, receiverId)) {
+    throw new ForbiddenError('You cannot message this user.');
+  }
   if (typeof rawContent !== 'string') throw new BadRequestError('Message content is required.');
   const content = rawContent.trim();
   if (!content || content.length > 2000) throw new BadRequestError('Message must contain 1–2000 characters.');

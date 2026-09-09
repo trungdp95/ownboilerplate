@@ -6,6 +6,7 @@ import {
 import { getIO } from '../../../core/socket/index.js';
 import { isOnMessagesTab } from '../../../core/socket/presence.js';
 import { sendPushToUser, buildPushPayload } from './fcmService.js';
+import { isBlockedEitherWay } from '../../blocks/index.js';
 
 /**
  * Tạo thông báo in-app + emit real-time qua socket + gửi FCM push (nếu FCM đã init).
@@ -14,6 +15,8 @@ import { sendPushToUser, buildPushPayload } from './fcmService.js';
 export async function createNotification(userId, actorId, type, referenceId, content, opts = {}) {
   try {
     if (String(userId) === String(actorId)) return;
+    // Không tạo thông báo giữa hai user có quan hệ chặn (một trong hai chiều).
+    if (actorId && await isBlockedEitherWay(userId, actorId)) return;
 
     const row   = await insertNotification(userId, actorId, type, referenceId, content);
     const actor = actorId ? await fetchActor(actorId) : null;
