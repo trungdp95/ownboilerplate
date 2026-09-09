@@ -33,15 +33,15 @@
 
 | # | Việc | Nguồn | Đích | Ghi chú |
 |---|---|---|---|---|
-| A1 | **Pagination helper** | pattern `page/limit/offset` + `{pagination:{total,page,limit}}` lặp khắp `~/backend` | `backend/*/shared/helpers/pagination` | `parsePaging(query)` → `{limit,offset,page}`; `buildPageMeta(total,page,limit)`. Thêm biến thể cursor (`created_at,id`) cho feed/chat. |
-| A2 | **Entity resolver** | các owner-check rải rác (`fetchPropertyOwner`, `properties.owner_id`…) | `backend/*/shared/helpers/entityResolver` | map `entity_type` → `{ table, ownerColumn, exists(id), getOwner(id) }`. App đăng ký entity của nó qua config. Là nền cho comments/reviews/reports/attributes/favorites polymorphic. |
-| A3 | **Cache middleware** | `~/backend/middleware/cache.js` (`cacheFor`, `serverCache`, `invalidate`) | `backend/*/core/middleware/cache` | in-memory TTL + key theo URL; hook `invalidate(prefix)`. |
+| A1 ✅ | **Pagination helper** | pattern `page/limit/offset` + `{pagination:{total,page,limit}}` lặp khắp `~/backend` | `backend/*/shared/helpers/pagination` | `parsePaging(query)` → `{limit,offset,page}`; `buildPageMeta(total,page,limit)`. Thêm biến thể cursor (`created_at,id`) cho feed/chat. |
+| A2 ✅ | **Entity resolver** | các owner-check rải rác (`fetchPropertyOwner`, `properties.owner_id`…) | `backend/*/shared/helpers/entityResolver` | map `entity_type` → `{ table, ownerColumn, exists(id), getOwner(id) }`. App đăng ký entity của nó qua config. Là nền cho comments/reviews/reports/attributes/favorites polymorphic. |
+| A3 ✅ | **Cache middleware** | `~/backend/middleware/cache.js` (`cacheFor`, `serverCache`, `invalidate`) | `backend/*/core/middleware/cache` | in-memory TTL + key theo URL; hook `invalidate(prefix)`. |
 | A4 ✅ | **RBAC + audit log** | `~/backend/middleware/{requireAdmin,requireAgent}.js`, `models/eventLogModel.js`, migration `38_system_events.sql` | `backend/*/core/middleware/rbac` + `features/audit` | **DONE 2026-09-09** (nodejs+fastapi): `requireRole(...)` theo claim `role`; `requireAdmin` union role+is_admin; bảng `system_events` migration `019`; `logEvent()` fire-and-forget; `GET /audit` ADMIN-only; blocks đã cắm. E2E DB pending. |
 | A5 | **Analytics ingestion** | `~/backend/routes/admin/analytics.js`, `models/analyticsModel.js`, migrations `37_page_views`, `39_login_logs` | `backend/*/features/analytics` | `page_views`, `login_logs` (login history đã có 1 phần ở auth). **Cảnh báo nguồn**: middleware page-view cũ bỏ qua `/api` và chạy trước auth; route admin analytics có chỗ thiếu guard → viết lại sạch, đặt guard đầy đủ. |
 | A6 | **FE: `core/socket`** | `~/frontendMVP/lib/socket.ts`, `lib/socketClient.ts` | `frontend/src/core/socket` | client socket + JWT handshake + reconnect. Boilerplate đã có 1 phần (notifications dùng) — hoàn thiện thành layer chung cho messages/presence. |
 | A7 | **FE: `core/utils`** | `~/frontendMVP/lib/utils/{format,dateFormatters,slugify,parseSlug}`, `features/feed/utils/timeAgo` | `frontend/src/core/utils` | `timeAgo`, `formatCurrency`/`fmtVnd`, `slugify`, `parseSlug`. Nhiều feature FE phụ thuộc. |
 | A8 | **FE: data-fetching pattern** | `~/frontendMVP/lib/query/{keys,fetcher,providers,usePaymentPoll}` | `frontend/src/core/query` | quyết định: giữ fetch thủ công (hiện tại) hay adopt TanStack Query như MVP. **Khuyến nghị**: adopt TanStack Query — MVP đã chứng minh và nhiều hook bên dưới dựa vào nó. |
-| A9 | **FastAPI: đóng gap Phase 0** | `EXTRACTION_PLAN §0.1–0.2` | `backend/fastapi` | implement auth models bằng asyncpg (bỏ ~39 `NotImplementedError`); port notifications/plans/upload/core-socket + migrations `010–016`. **Chặn** mọi việc "cùng contract 2 stack" bên dưới. |
+| A9 🟡 | **FastAPI: đóng gap Phase 0** | `EXTRACTION_PLAN §0.1–0.2` | `backend/fastapi` | implement auth models bằng asyncpg (bỏ ~39 `NotImplementedError`); port notifications/plans/upload/core-socket + migrations `010–016`. **Chặn** mọi việc "cùng contract 2 stack" bên dưới. |
 
 ---
 
