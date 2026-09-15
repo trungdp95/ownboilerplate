@@ -26,13 +26,13 @@ src/
 ├── features/
 │   ├── auth/
 │   │   ├── controllers/        # HTTP request handlers (endpoint functions)
-│   │   ├── models/             # Database operations (TODO: implement)
+│   │   ├── models/             # Database operations (asyncpg)
 │   │   ├── routes/             # APIRouter definitions (requireAuth; rate limit qua decorator ở controller)
 │   │   ├── schemas/            # Pydantic request models
 │   │   └── services/           # Business logic
 │   └── payment/
 │       ├── controllers/        # HTTP request handlers
-│       ├── models/             # Database operations (TODO: implement)
+│       ├── models/             # Database operations (asyncpg)
 │       ├── routes/             # APIRouter definitions (+ webhook router)
 │       ├── schemas/            # Pydantic request models
 │       └── services/           # Business logic
@@ -84,13 +84,7 @@ psql -U postgres -d dbname -f database/migrations/008_create_payment_requests_ta
 psql -U postgres -d dbname -f database/migrations/009_create_payment_transactions_table.sql
 ```
 
-### 3. Implement database models
-
-Replace the `raise NotImplementedError("TODO: Implement with your database client")`
-in `src/features/auth/models/` with real asyncpg queries (SQL comments đã gợi ý sẵn).
-Truyền connection vào từ `get_db` dependency (`db: asyncpg.Connection = Depends(get_db)`).
-
-### 4. Start server
+### 3. Start server
 
 ```bash
 uvicorn src.main:app --reload --port 3000
@@ -98,6 +92,17 @@ uvicorn src.main:app --reload --port 3000
 ```
 
 Docs tại `http://localhost:3000/docs` (Swagger) / `http://localhost:3000/redoc`.
+
+### Tests
+
+Các test core không cần database có thể chạy ngay sau khi cài dependencies:
+
+```bash
+PYTHONPATH=src python -m unittest discover -s tests -p 'test_*.py'
+```
+
+Test endpoint/database nên dùng một Postgres test database riêng; không chạy chúng
+vào database development hoặc production.
 
 ## API Endpoints
 
