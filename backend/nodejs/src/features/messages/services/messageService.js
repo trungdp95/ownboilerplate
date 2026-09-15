@@ -1,6 +1,6 @@
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../../shared/helpers/errors.js';
-import { createNotification } from '../../notifications/services/notificationService.js';
-import { isBlockedEitherWay } from '../../blocks/index.js';
+import { emitDomainEvent } from '../../../core/events/domainEvents.js';
+import { isUserInteractionBlocked } from '../../../core/policies/userBlocking.js';
 import * as model from '../models/messageModel.js';
 
 function positiveInt(value, fallback, max) {
@@ -52,14 +52,17 @@ export async function sendMessage(currentUserId, rawReceiverId, rawContent) {
   const receiverId = parseUserId(rawReceiverId);
   if (Number(currentUserId) === receiverId) throw new BadRequestError('Cannot message yourself.');
   if (!(await model.findActiveUser(receiverId))) throw new NotFoundError('User not found.');
-  if (await isBlockedEitherWay(currentUserId, receiverId)) {
+  if (await isUserInteractionBlocked(currentUserId, receiverId)) {
     throw new ForbiddenError('You cannot message this user.');
   }
   if (typeof rawContent !== 'string') throw new BadRequestError('Message content is required.');
   const content = rawContent.trim();
   if (!content || content.length > 2000) throw new BadRequestError('Message must contain 1–2000 characters.');
   const message = await model.createMessage(currentUserId, receiverId, content);
-  await createNotification(receiverId, currentUserId, 'message', message.conversation_id, content.slice(0, 160));
+  await emitDomainEvent('notification.requested', {
+    userId: receiverId, actorId: currentUserId, type: 'message',
+    referenceId: message.conversation_id, content: content.slice(0, 160),
+  });
   return { message, receiver_id: receiverId };
 }
 

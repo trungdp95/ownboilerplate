@@ -1,7 +1,7 @@
 import { BadRequestError, NotFoundError } from '../../../shared/helpers/errors.js';
 import { parsePaging, buildPageMeta } from '../../../shared/helpers/pagination.js';
 import { FEEDBACK_TYPES, isValidType, isValidStatus } from '../../../core/config/feedback.js';
-import { logEvent } from '../../audit/index.js';
+import { emitDomainEvent } from '../../../core/events/domainEvents.js';
 import * as model from '../models/feedbackModel.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -19,7 +19,10 @@ export async function submitFeedback(userId, body) {
   }
 
   const feedback = await model.insertFeedback(userId, type, text, image_url || null);
-  logEvent(userId, 'feedback.create', { entityType: 'feedback', entityId: feedback.id, meta: { type } });
+  void emitDomainEvent('audit.recorded', {
+    actorId: userId, action: 'feedback.create',
+    details: { entityType: 'feedback', entityId: feedback.id, meta: { type } },
+  });
   return { id: feedback.id };
 }
 
@@ -56,8 +59,9 @@ export async function reviewFeedback(id, adminId, body) {
   }
   const feedback = await model.updateFeedback(id, status ?? null, admin_note ?? null);
   if (!feedback) throw new NotFoundError('Không tìm thấy góp ý.');
-  logEvent(adminId, 'feedback.update', {
-    entityType: 'feedback', entityId: id, meta: { status: feedback.status },
+  void emitDomainEvent('audit.recorded', {
+    actorId: adminId, action: 'feedback.update',
+    details: { entityType: 'feedback', entityId: id, meta: { status: feedback.status } },
   });
   return { feedback };
 }

@@ -11,7 +11,7 @@ from typing import Optional
 from core.socket.instance import emit_to_user
 from core.socket.presence import is_on_messages_tab
 
-from features.blocks.services import block_service
+from core.policies.user_blocking import is_user_interaction_blocked
 from features.notifications.models import notification_model as model
 from features.notifications.services import fcm_service
 
@@ -30,7 +30,7 @@ async def create_notification(
     try:
         if str(user_id) == str(actor_id):
             return None
-        if actor_id and await block_service.is_blocked_either_way(user_id, actor_id, db):
+        if actor_id and await is_user_interaction_blocked(user_id, actor_id, db):
             return None
 
         row = await model.insert_notification(user_id, actor_id, type_, reference_id, content, db)

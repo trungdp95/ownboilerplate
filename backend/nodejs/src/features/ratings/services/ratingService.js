@@ -2,8 +2,7 @@ import { BadRequestError, ForbiddenError, NotFoundError } from '../../../shared/
 import { parsePaging, buildPageMeta } from '../../../shared/helpers/pagination.js';
 import { isEntityTypeValid, entityExists, resolveEntityOwner } from '../../../shared/helpers/entityResolver.js';
 import pool from '../../../core/database/connection.js';
-import { createNotification } from '../../notifications/services/notificationService.js';
-import { logEvent } from '../../audit/index.js';
+import { emitDomainEvent } from '../../../core/events/domainEvents.js';
 import * as model from '../models/ratingModel.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -52,13 +51,17 @@ export async function submitRating(reviewerId, body) {
     subject_type, subject_id, reviewerId, score, text, normalizeTags(tags),
   );
 
-  logEvent(reviewerId, rated.created ? 'rating.create' : 'rating.update', {
-    entityType: subject_type, entityId: subject_id, meta: { rating_id: rated.id, rating: score },
+  void emitDomainEvent('audit.recorded', {
+    actorId: reviewerId, action: rated.created ? 'rating.create' : 'rating.update',
+    details: { entityType: subject_type, entityId: subject_id, meta: { rating_id: rated.id, rating: score } },
   });
 
   const notifyUserId = subject_type === 'user' ? subject_id : owner;
   if (notifyUserId && String(notifyUserId) !== String(reviewerId)) {
-    createNotification(notifyUserId, reviewerId, 'rating', rated.id, `Bạn nhận được đánh giá ${score} sao.`).catch(() => {});
+    void emitDomainEvent('notification.requested', {
+      userId: notifyUserId, actorId: reviewerId, type: 'rating', referenceId: rated.id,
+      content: `Bạn nhận được đánh giá ${score} sao.`,
+    });
   }
 
   return { rating: rated };
@@ -90,8 +93,9 @@ export async function removeRating(id, requesterId) {
     throw new ForbiddenError('Bạn không có quyền xoá đánh giá này.');
   }
   await model.deleteRating(id);
-  logEvent(requesterId, 'rating.delete', {
-    entityType: rating.subject_type, entityId: rating.subject_id, meta: { rating_id: id },
+  void emitDomainEvent('audit.recorded', {
+    actorId: requesterId, action: 'rating.delete',
+    details: { entityType: rating.subject_type, entityId: rating.subject_id, meta: { rating_id: id } },
   });
   return { message: 'Đã xoá đánh giá.' };
 }

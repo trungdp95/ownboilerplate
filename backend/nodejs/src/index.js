@@ -16,6 +16,8 @@ import { auditRoutes } from './features/audit/index.js';
 import { reportRoutes } from './features/reports/index.js';
 import { ratingRoutes } from './features/ratings/index.js';
 import { feedbackRoutes } from './features/feedback/index.js';
+import { registerAuditEventHandlers } from './features/audit/eventHandlers.js';
+import { registerNotificationEventHandlers } from './features/notifications/eventHandlers.js';
 import { languageMiddleware } from './features/i18n/middleware/languageMiddleware.js';
 import { errorHandler, notFoundHandler } from './core/middleware/errorHandler.js';
 
@@ -27,6 +29,11 @@ import './features/messages/socket.js';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
+
+// Cross-feature side effects are composed here; features emit core events and
+// never import each other's services.
+registerAuditEventHandlers();
+registerNotificationEventHandlers();
 
 const httpServer = createServer(app);
 initSocket(httpServer); // cũng gọi setIO() để mọi feature dùng getIO() được

@@ -3,8 +3,7 @@ import { parsePaging, buildPageMeta } from '../../../shared/helpers/pagination.j
 import { isEntityTypeValid, entityExists } from '../../../shared/helpers/entityResolver.js';
 import pool from '../../../core/database/connection.js';
 import { REPORT_REASONS, REPORT_ACTIONS, isValidReason } from '../../../core/config/reports.js';
-import { createNotification } from '../../notifications/services/notificationService.js';
-import { logEvent } from '../../audit/index.js';
+import { emitDomainEvent } from '../../../core/events/domainEvents.js';
 import * as model from '../models/reportModel.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -44,8 +43,9 @@ export async function createReport(reporterId, body) {
   }
 
   const report = await model.insertReport(reporterId, entity_type, entity_id, reason, description);
-  logEvent(reporterId, 'report.create', {
-    entityType: entity_type, entityId: entity_id, meta: { report_id: report.id, reason },
+  void emitDomainEvent('audit.recorded', {
+    actorId: reporterId, action: 'report.create',
+    details: { entityType: entity_type, entityId: entity_id, meta: { report_id: report.id, reason } },
   });
 
   return { message: 'Đã ghi nhận báo cáo. Cảm ơn bạn đã giúp cộng đồng an toàn hơn!', report };
@@ -82,16 +82,16 @@ export async function reviewReport(id, reviewerId, body) {
   const report = await model.updateReportStatus(id, status, reviewerId, resolution_notes);
   if (!report) throw new NotFoundError('Báo cáo không tồn tại.');
 
-  logEvent(reviewerId, `report.${action}`, {
-    entityType: report.entity_type, entityId: report.entity_id,
-    meta: { report_id: report.id, status },
+  void emitDomainEvent('audit.recorded', {
+    actorId: reviewerId, action: `report.${action}`,
+    details: { entityType: report.entity_type, entityId: report.entity_id, meta: { report_id: report.id, status } },
   });
 
   if (status === 'resolved' || status === 'rejected') {
-    createNotification(
-      report.reporter_id, reviewerId, 'report', report.id,
-      status === 'resolved' ? 'Báo cáo của bạn đã được xử lý.' : 'Báo cáo của bạn đã được xem xét và đóng lại.',
-    ).catch(() => {});
+    void emitDomainEvent('notification.requested', {
+      userId: report.reporter_id, actorId: reviewerId, type: 'report', referenceId: report.id,
+      content: status === 'resolved' ? 'Báo cáo của bạn đã được xử lý.' : 'Báo cáo của bạn đã được xem xét và đóng lại.',
+    });
   }
 
   return { message: 'Đã cập nhật báo cáo.', report };

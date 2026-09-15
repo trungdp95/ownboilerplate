@@ -30,6 +30,8 @@ from features.messages.routes.message_router import router as message_router
 from features.plans.routes.plan_router import router as plan_router
 from features.upload.routes.upload_router import router as upload_router
 from features.upload.services.cleanup_job import start_cleanup_job
+from features.audit.event_handlers import register_audit_event_handlers
+from features.notifications.event_handlers import register_notification_event_handlers
 
 # Socket.IO infra + feature socket handlers (import để đăng ký event, side-effect)
 from core.socket.server import init_socket
@@ -37,6 +39,8 @@ import features.notifications.socket  # noqa: F401
 import features.messages.socket  # noqa: F401
 
 load_dotenv()
+register_audit_event_handlers()
+register_notification_event_handlers()
 
 
 @asynccontextmanager

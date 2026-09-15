@@ -1,6 +1,7 @@
 import { BadRequestError, NotFoundError } from '../../../shared/helpers/errors.js';
 import { parsePaging, buildPageMeta } from '../../../shared/helpers/pagination.js';
 import * as model from '../models/blockModel.js';
+import { filterBlockedUsers, isUserInteractionBlocked } from '../../../core/policies/userBlocking.js';
 
 function parseUserId(value) {
   const parsed = Number(value);
@@ -41,26 +42,10 @@ export async function checkBlock(viewerId, rawOtherId) {
 
 /** True nếu a chặn b hoặc b chặn a. Dùng để gate messages / notifications. */
 export async function isBlockedEitherWay(aId, bId) {
-  if (!aId || !bId || Number(aId) === Number(bId)) return false;
-  try {
-    return await model.existsEitherWay(Number(aId), Number(bId));
-  } catch (error) {
-    // Bảng chưa migrate / DB lỗi → fail open, không chặn luồng chính.
-    console.error('[blocks] isBlockedEitherWay failed:', error.message);
-    return false;
-  }
+  return isUserInteractionBlocked(aId, bId);
 }
 
 /** Loại khỏi `list` những item thuộc về user có quan hệ block với viewer. */
 export async function filterBlocked(list, viewerId, getId = (item) => item.user_id ?? item.id) {
-  if (!Array.isArray(list) || list.length === 0 || !viewerId) return list;
-  const ids = [...new Set(list.map(getId).map(Number).filter(Number.isSafeInteger))];
-  try {
-    const blocked = await model.blockedIdsAmong(Number(viewerId), ids);
-    if (blocked.size === 0) return list;
-    return list.filter((item) => !blocked.has(Number(getId(item))));
-  } catch (error) {
-    console.error('[blocks] filterBlocked failed:', error.message);
-    return list;
-  }
+  return filterBlockedUsers(list, viewerId, getId);
 }

@@ -4,10 +4,10 @@ import math
 import re
 
 from shared.helpers.errors import BadRequestError, ForbiddenError, NotFoundError
+from core.events.domain_events import emit_domain_event
+from core.policies.user_blocking import is_user_interaction_blocked
 
-from features.blocks.services import block_service
 from features.messages.models import message_model as model
-from features.notifications.services import notification_service
 
 _UUID_RE = re.compile(
     r"^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$", re.I
@@ -79,7 +79,7 @@ async def send_message(current_user_id: int, raw_receiver_id, raw_content, db) -
         raise BadRequestError("Cannot message yourself.")
     if not await model.find_active_user(receiver_id, db):
         raise NotFoundError("User not found.")
-    if await block_service.is_blocked_either_way(current_user_id, receiver_id, db):
+    if await is_user_interaction_blocked(current_user_id, receiver_id, db):
         raise ForbiddenError("You cannot message this user.")
     if not isinstance(raw_content, str):
         raise BadRequestError("Message content is required.")
@@ -87,9 +87,10 @@ async def send_message(current_user_id: int, raw_receiver_id, raw_content, db) -
     if not content or len(content) > 2000:
         raise BadRequestError("Message must contain 1–2000 characters.")
     message = await model.create_message(current_user_id, receiver_id, content, db)
-    await notification_service.create_notification(
-        receiver_id, current_user_id, "message", message["conversation_id"], content[:160], db
-    )
+    await emit_domain_event("notification.requested", {
+        "user_id": receiver_id, "actor_id": current_user_id, "type": "message",
+        "reference_id": message["conversation_id"], "content": content[:160], "db": db,
+    })
     return {"message": message, "receiver_id": receiver_id}
 
 

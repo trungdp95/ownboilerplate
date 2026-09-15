@@ -1,10 +1,13 @@
 import * as service from '../services/blockService.js';
-import { logEvent } from '../../audit/index.js';
+import { emitDomainEvent } from '../../../core/events/domainEvents.js';
 
 export async function blockUser(req, res, next) {
   try {
     const result = await service.blockUser(req.user.id, req.params.userId);
-    logEvent(req.user.id, 'block.create', { entityType: 'user', entityId: req.params.userId, ip: req.ip });
+    void emitDomainEvent('audit.recorded', {
+      actorId: req.user.id, action: 'block.create',
+      details: { entityType: 'user', entityId: req.params.userId, ip: req.ip },
+    });
     return res.status(201).json(result);
   } catch (error) { return next(error); }
 }
@@ -12,7 +15,10 @@ export async function blockUser(req, res, next) {
 export async function unblockUser(req, res, next) {
   try {
     const result = await service.unblockUser(req.user.id, req.params.userId);
-    logEvent(req.user.id, 'block.delete', { entityType: 'user', entityId: req.params.userId, ip: req.ip });
+    void emitDomainEvent('audit.recorded', {
+      actorId: req.user.id, action: 'block.delete',
+      details: { entityType: 'user', entityId: req.params.userId, ip: req.ip },
+    });
     return res.json(result);
   } catch (error) { return next(error); }
 }

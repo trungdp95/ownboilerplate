@@ -3,10 +3,10 @@
 import re
 
 from core.config.feedback import FEEDBACK_TYPES, is_valid_status, is_valid_type
+from core.events.domain_events import emit_domain_event
 from shared.helpers.errors import BadRequestError, NotFoundError
 from shared.helpers.pagination import build_page_meta, parse_paging
 
-from features.audit.services import audit_service
 from features.feedback.models import feedback_model as model
 
 _UUID_RE = re.compile(
@@ -30,10 +30,10 @@ async def submit_feedback(user_id: int, body: dict, db) -> dict:
         raise BadRequestError("image_url không hợp lệ.")
 
     feedback = await model.insert_feedback(user_id, type_, text, image_url or None, db)
-    await audit_service.log_event(
-        user_id, "feedback.create", db,
-        entity_type="feedback", entity_id=feedback["id"], meta={"type": type_},
-    )
+    await emit_domain_event("audit.recorded", {
+        "actor_id": user_id, "action": "feedback.create", "db": db,
+        "details": {"entity_type": "feedback", "entity_id": feedback["id"], "meta": {"type": type_}},
+    })
     return {"id": feedback["id"]}
 
 
@@ -66,8 +66,8 @@ async def review_feedback(feedback_id: str, admin_id: int, body: dict, db) -> di
     feedback = await model.update_feedback(feedback_id, status, admin_note, db)
     if not feedback:
         raise NotFoundError("Không tìm thấy góp ý.")
-    await audit_service.log_event(
-        admin_id, "feedback.update", db,
-        entity_type="feedback", entity_id=feedback_id, meta={"status": feedback["status"]},
-    )
+    await emit_domain_event("audit.recorded", {
+        "actor_id": admin_id, "action": "feedback.update", "db": db,
+        "details": {"entity_type": "feedback", "entity_id": feedback_id, "meta": {"status": feedback["status"]}},
+    })
     return {"feedback": feedback}

@@ -3,6 +3,7 @@
 import re
 
 from shared.helpers.errors import BadRequestError, ForbiddenError, NotFoundError
+from core.events.domain_events import emit_domain_event
 from shared.helpers.entity_resolver import (
     entity_exists,
     is_entity_type_valid,
@@ -10,8 +11,6 @@ from shared.helpers.entity_resolver import (
 )
 from shared.helpers.pagination import build_page_meta, parse_paging
 
-from features.audit.services import audit_service
-from features.notifications.services import notification_service
 from features.ratings.models import rating_model as model
 
 _UUID_RE = re.compile(
@@ -74,17 +73,16 @@ async def submit_rating(reviewer_id: int, body: dict, db) -> dict:
     rated = await model.upsert_rating(
         subject_type, str(subject_id), reviewer_id, score, text, _normalize_tags(tags), db
     )
-    await audit_service.log_event(
-        reviewer_id, "rating.create" if rated.get("created") else "rating.update", db,
-        entity_type=subject_type, entity_id=subject_id,
-        meta={"rating_id": str(rated["id"]), "rating": score},
-    )
+    await emit_domain_event("audit.recorded", {
+        "actor_id": reviewer_id, "action": "rating.create" if rated.get("created") else "rating.update", "db": db,
+        "details": {"entity_type": subject_type, "entity_id": subject_id, "meta": {"rating_id": str(rated["id"]), "rating": score}},
+    })
     notify_user_id = subject_id if subject_type == "user" else owner
     if notify_user_id and str(notify_user_id) != str(reviewer_id):
-        await notification_service.create_notification(
-            notify_user_id, reviewer_id, "rating", rated["id"],
-            f"Bạn nhận được đánh giá {score} sao.", db,
-        )
+        await emit_domain_event("notification.requested", {
+            "user_id": notify_user_id, "actor_id": reviewer_id, "type": "rating",
+            "reference_id": rated["id"], "content": f"Bạn nhận được đánh giá {score} sao.", "db": db,
+        })
     return {"rating": rated}
 
 
@@ -113,9 +111,8 @@ async def remove_rating(rating_id: str, requester_id: int, db) -> dict:
     if str(rating["reviewer_id"]) != str(requester_id):
         raise ForbiddenError("Bạn không có quyền xoá đánh giá này.")
     await model.delete_rating(rating_id, db)
-    await audit_service.log_event(
-        requester_id, "rating.delete", db,
-        entity_type=rating["subject_type"], entity_id=rating["subject_id"],
-        meta={"rating_id": str(rating_id)},
-    )
+    await emit_domain_event("audit.recorded", {
+        "actor_id": requester_id, "action": "rating.delete", "db": db,
+        "details": {"entity_type": rating["subject_type"], "entity_id": rating["subject_id"], "meta": {"rating_id": str(rating_id)}},
+    })
     return {"message": "Đã xoá đánh giá."}

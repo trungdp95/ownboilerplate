@@ -3,12 +3,11 @@
 import re
 
 from core.config.reports import REPORT_ACTIONS, REPORT_REASONS, is_valid_reason
+from core.events.domain_events import emit_domain_event
 from shared.helpers.errors import BadRequestError, ConflictError, NotFoundError
 from shared.helpers.entity_resolver import entity_exists, is_entity_type_valid
 from shared.helpers.pagination import build_page_meta, parse_paging
 
-from features.audit.services import audit_service
-from features.notifications.services import notification_service
 from features.reports.models import report_model as model
 
 _UUID_RE = re.compile(
@@ -47,11 +46,13 @@ async def create_report(reporter_id: int, body: dict, db) -> dict:
         raise ConflictError("Bạn đã báo cáo đối tượng này rồi. Vui lòng chờ xử lý.")
 
     report = await model.insert_report(reporter_id, entity_type, str(entity_id), reason, description, db)
-    await audit_service.log_event(
-        reporter_id, "report.create", db,
-        entity_type=entity_type, entity_id=entity_id,
-        meta={"report_id": str(report["id"]), "reason": reason},
-    )
+    await emit_domain_event("audit.recorded", {
+        "actor_id": reporter_id, "action": "report.create", "db": db,
+        "details": {
+            "entity_type": entity_type, "entity_id": entity_id,
+            "meta": {"report_id": str(report["id"]), "reason": reason},
+        },
+    })
     return {
         "message": "Đã ghi nhận báo cáo. Cảm ơn bạn đã giúp cộng đồng an toàn hơn!",
         "report": report,
@@ -92,17 +93,19 @@ async def review_report(report_id: str, reviewer_id: int, body: dict, db) -> dic
     if not report:
         raise NotFoundError("Báo cáo không tồn tại.")
 
-    await audit_service.log_event(
-        reviewer_id, f"report.{action}", db,
-        entity_type=report["entity_type"], entity_id=report["entity_id"],
-        meta={"report_id": str(report["id"]), "status": status},
-    )
+    await emit_domain_event("audit.recorded", {
+        "actor_id": reviewer_id, "action": f"report.{action}", "db": db,
+        "details": {
+            "entity_type": report["entity_type"], "entity_id": report["entity_id"],
+            "meta": {"report_id": str(report["id"]), "status": status},
+        },
+    })
     if status in ("resolved", "rejected"):
-        await notification_service.create_notification(
-            report["reporter_id"], reviewer_id, "report", report["id"],
-            "Báo cáo của bạn đã được xử lý."
-            if status == "resolved"
-            else "Báo cáo của bạn đã được xem xét và đóng lại.",
-            db,
-        )
+        await emit_domain_event("notification.requested", {
+            "user_id": report["reporter_id"], "actor_id": reviewer_id, "type": "report",
+            "reference_id": report["id"],
+            "content": "Báo cáo của bạn đã được xử lý."
+            if status == "resolved" else "Báo cáo của bạn đã được xem xét và đóng lại.",
+            "db": db,
+        })
     return {"message": "Đã cập nhật báo cáo.", "report": report}
