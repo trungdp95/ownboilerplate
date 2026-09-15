@@ -1,0 +1,5 @@
+# Copy to android/key.properties for a local signed release. Never commit the real file.
+storePassword=change-me
+keyPassword=change-me
+keyAlias=upload
+storeFile=app/upload-keystore.jks

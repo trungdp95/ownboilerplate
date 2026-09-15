@@ -10,12 +10,16 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
   cupertino_icons: ^1.0.8
+  intl: any
   shared_preferences: ^2.3.0
   flutter_dotenv: ^6.0.1
   shadcn_ui: ^0.55.0
   bitsdojo_window: ^0.1.6
   dio: ^5.10.0
+  flutter_riverpod: ^3.3.1
 
 dev_dependencies:
   flutter_test:
@@ -23,6 +27,7 @@ dev_dependencies:
   flutter_lints: ^6.0.0
 
 flutter:
+  generate: true
   uses-material-design: true
 
   assets:

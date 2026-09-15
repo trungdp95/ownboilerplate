@@ -1,0 +1,142 @@
+name: Publish Flutter Android
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_notes_vi:
+        description: Vietnamese release notes
+        required: false
+        type: string
+      release_notes_en:
+        description: English release notes
+        required: false
+        type: string
+  push:
+    tags:
+      - 'android-v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: google-play-publish
+  cancel-in-progress: false
+
+jobs:
+  publish-internal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: google-play-internal
+    defaults:
+      run:
+        working-directory: frontend_flutter
+    env:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+      ANDROID_PACKAGE_NAME: ${{ vars.ANDROID_PACKAGE_NAME }}
+      GOOGLE_PLAY_TRACK: ${{ vars.GOOGLE_PLAY_TRACK || 'internal' }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Validate signing and Play configuration
+        id: secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Missing GitHub secret: $name"
+              exit 1
+            fi
+          done
+          if [[ -n "${GOOGLE_PLAY_SERVICE_ACCOUNT_JSON:-}" ]]; then
+            test -n "${ANDROID_PACKAGE_NAME:-}" || { echo "::error::Set repository variable ANDROID_PACKAGE_NAME to publish to Google Play."; exit 1; }
+            jq -e . >/dev/null <<<"$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"
+            echo "publish_play=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::No Play service account: building a signed AAB artifact only."
+            echo "publish_play=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Restore Android upload keystore
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+          {
+            printf 'storePassword=%s\n' "$ANDROID_KEYSTORE_PASSWORD"
+            printf 'keyPassword=%s\n' "$ANDROID_KEY_PASSWORD"
+            printf 'keyAlias=%s\n' "$ANDROID_KEY_ALIAS"
+            printf 'storeFile=app/upload-keystore.jks\n'
+          } > android/key.properties
+
+      - name: Install dependencies and test
+        run: |
+          flutter pub get
+          flutter test --reporter compact
+
+      - name: Read app version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml | head -1)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+\+[0-9]+$ ]] || { echo "::error::Invalid pubspec version: $version"; exit 1; }
+          echo "name=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Build signed release bundle
+        run: flutter build appbundle --release
+
+      - name: Verify bundle signature
+        run: keytool -printcert -jarfile build/app/outputs/bundle/release/app-release.aab >/dev/null
+
+      - name: Prepare localized release notes
+        shell: bash
+        env:
+          RELEASE_NOTES_VI: ${{ inputs.release_notes_vi }}
+          RELEASE_NOTES_EN: ${{ inputs.release_notes_en }}
+        run: |
+          mkdir -p distribution/whatsnew
+          printf '%s\n' "${RELEASE_NOTES_VI:-Cập nhật và cải thiện độ ổn định.}" > distribution/whatsnew/whatsnew-vi-VN
+          printf '%s\n' "${RELEASE_NOTES_EN:-Updates and stability improvements.}" > distribution/whatsnew/whatsnew-en-US
+
+      - name: Upload signed AAB artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: flutter-android-${{ steps.version.outputs.name }}
+          path: frontend_flutter/build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish to Google Play Internal testing
+        if: steps.secrets.outputs.publish_play == 'true'
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: ${{ vars.ANDROID_PACKAGE_NAME }}
+          releaseFiles: frontend_flutter/build/app/outputs/bundle/release/app-release.aab
+          track: ${{ vars.GOOGLE_PLAY_TRACK || 'internal' }}
+          status: completed
+          releaseName: ${{ steps.version.outputs.name }}
+          whatsNewDirectory: frontend_flutter/distribution/whatsnew
+
+      - name: Remove temporary credentials
+        if: always()
+        shell: bash
+        run: rm -f android/app/upload-keystore.jks android/key.properties

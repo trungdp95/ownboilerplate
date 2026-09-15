@@ -3,18 +3,25 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../core/config/theme_mode_notifier.dart';
 import '../core/config/theme_provider.dart';
+import '../core/i18n/locale_controller.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_theme.dart';
+import '../l10n/generated/app_localizations.dart';
 
 class BoilerplateApp extends StatelessWidget {
   final ThemeModeNotifier themeModeNotifier;
+  final LocaleController localeController;
 
-  const BoilerplateApp({super.key, required this.themeModeNotifier});
+  const BoilerplateApp({
+    super.key,
+    required this.themeModeNotifier,
+    required this.localeController,
+  });
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: themeModeNotifier,
+      listenable: Listenable.merge([themeModeNotifier, localeController]),
       builder: (context, _) {
         final isDark = themeModeNotifier.isDark;
         return ThemeProvider(
@@ -73,11 +80,15 @@ class BoilerplateApp extends StatelessWidget {
                   ),
             child: MaterialApp(
               debugShowCheckedModeBanner: false,
-              title: 'Flutter Boilerplate',
+              onGenerateTitle: (context) =>
+                  AppLocalizations.of(context).appTitle,
               theme: AppTheme.lightTheme,
               darkTheme: AppTheme.darkTheme,
               themeMode: themeModeNotifier.mode,
-              home: const _HomeView(),
+              locale: localeController.locale,
+              supportedLocales: LocaleController.supportedLocales,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              home: _HomeView(localeController: localeController),
             ),
           ),
         );
@@ -87,17 +98,36 @@ class BoilerplateApp extends StatelessWidget {
 }
 
 class _HomeView extends StatelessWidget {
-  const _HomeView();
+  const _HomeView({required this.localeController});
+
+  final LocaleController localeController;
 
   @override
   Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Flutter Boilerplate')),
-      body: const Center(
-        child: Text(
-          'Add your features in lib/features/ — shared components live in lib/shared/components/.',
-          textAlign: TextAlign.center,
-        ),
+      appBar: AppBar(
+        title: Text(strings.appTitle),
+        actions: [
+          PopupMenuButton<String>(
+            tooltip: strings.language,
+            onSelected: (code) => localeController.setLanguageCode(code),
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                value: 'system',
+                child: Text(strings.languageSystem),
+              ),
+              PopupMenuItem(
+                value: 'vi',
+                child: Text(strings.languageVietnamese),
+              ),
+              PopupMenuItem(value: 'en', child: Text(strings.languageEnglish)),
+            ],
+          ),
+        ],
+      ),
+      body: Center(
+        child: Text(strings.boilerplateWelcome, textAlign: TextAlign.center),
       ),
     );
   }

@@ -1,0 +1,9 @@
+{
+  "@@locale": "vi",
+  "appTitle": "Flutter Boilerplate",
+  "boilerplateWelcome": "Thêm tính năng vào lib/features/ — component dùng chung nằm trong lib/shared/components/.",
+  "language": "Ngôn ngữ",
+  "languageSystem": "Theo hệ thống",
+  "languageVietnamese": "Tiếng Việt",
+  "languageEnglish": "English"
+}

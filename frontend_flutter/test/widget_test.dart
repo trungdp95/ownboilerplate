@@ -1,30 +1,31 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:truecart_flutter_boilerplate/main.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:truecart_flutter_boilerplate/app/app.dart';
+import 'package:truecart_flutter_boilerplate/core/config/theme_mode_notifier.dart';
+import 'package:truecart_flutter_boilerplate/core/i18n/locale_controller.dart';
+import 'package:truecart_flutter_boilerplate/core/i18n/locale_preference_gateway.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('renders the localized starter screen', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final theme = ThemeModeNotifier();
+    final locale = LocaleController(_NoopLocaleGateway());
+    await locale.load();
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    await tester.pumpWidget(
+      BoilerplateApp(themeModeNotifier: theme, localeController: locale),
+    );
+    await tester.pumpAndSettle();
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(find.text('Flutter Boilerplate'), findsOneWidget);
+    expect(find.textContaining('Add your features'), findsOneWidget);
   });
+}
+
+class _NoopLocaleGateway implements LocalePreferenceGateway {
+  @override
+  Future<String?> fetch() async => null;
+
+  @override
+  Future<void> save(String? languageCode) async {}
 }

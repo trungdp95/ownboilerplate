@@ -1,0 +1,9 @@
+{
+  "@@locale": "en",
+  "appTitle": "Flutter Boilerplate",
+  "boilerplateWelcome": "Add your features in lib/features/ — shared components live in lib/shared/components/.",
+  "language": "Language",
+  "languageSystem": "System default",
+  "languageVietnamese": "Tiếng Việt",
+  "languageEnglish": "English"
+}

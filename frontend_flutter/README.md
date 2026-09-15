@@ -83,6 +83,29 @@ cp .env.example .env
 flutter run
 ```
 
+## Localization
+
+The starter ships English and Vietnamese ARB catalogs in `lib/l10n/`. The
+language menu persists `system`, `vi`, or `en` locally. When the Flutter app
+has an authenticated API client, provide its bearer-token callback to
+`DioLocalePreferenceGateway`; it then reconciles explicit `vi`/`en` choices
+with the existing `/api/i18n/user-language` endpoint. System mode remains
+device-local because that endpoint stores only supported languages.
+
+## Android release / Google Play
+
+Android platform files and a publish workflow are included. Update
+`android/app/build.gradle.kts` with your unique `applicationId` before the
+first release. A signed AAB is built when a tag matching `android-v*` is
+pushed, or when the workflow is run manually.
+
+Required GitHub secrets: `ANDROID_KEYSTORE_BASE64`,
+`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`.
+Set the `ANDROID_PACKAGE_NAME` repository variable and optional
+`GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` secret to upload to Google Play Internal
+testing; without the service-account secret, the workflow retains the signed
+AAB as an artifact for manual upload.
+
 ## Not extracted (domain-specific)
 
 Các component gắn với domain FnB không được đưa vào boilerplate, giữ ở project gốc `lib/components/`:
