@@ -8,7 +8,7 @@
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
     "check": "find src -type f -name '*.js' -print0 | xargs -0 -n1 node --check",
-    "test": "npm run check",
+    "test": "npm run check && node --test test/**/*.test.js",
     "migrate": "bash database/migrate.sh"
   },
   "dependencies": {
