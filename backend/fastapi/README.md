@@ -65,9 +65,7 @@ Mirror mapping soạn từ bản Express:
 
 ```bash
 cd boilerplate/backend/fastapi
-python -m venv .venv
-# Windows: .venv\Scripts\activate   |   Linux/macOS: source .venv/bin/activate
-pip install -r requirements.txt
+uv sync --locked
 cp .env.example .env
 # Edit .env with your values
 ```
@@ -95,10 +93,10 @@ Docs tại `http://localhost:3000/docs` (Swagger) / `http://localhost:3000/redoc
 
 ### Tests
 
-Các test core không cần database có thể chạy ngay sau khi cài dependencies:
+Các unit test core không cần database có thể chạy ngay sau khi cài dependencies:
 
 ```bash
-PYTHONPATH=src python -m unittest discover -s tests -p 'test_*.py'
+PYTHONPATH=src uv run python -m unittest discover -s tests -p 'test_*.py'
 ```
 
 Test endpoint/database nên dùng một Postgres test database riêng; không chạy chúng
