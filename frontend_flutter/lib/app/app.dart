@@ -6,6 +6,7 @@ import '../core/config/theme_provider.dart';
 import '../core/i18n/locale_controller.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_theme.dart';
+import '../features/home/presentation/views/home_screen.dart';
 import '../l10n/generated/app_localizations.dart';
 
 class BoilerplateApp extends StatelessWidget {
@@ -88,47 +89,11 @@ class BoilerplateApp extends StatelessWidget {
               locale: localeController.locale,
               supportedLocales: LocaleController.supportedLocales,
               localizationsDelegates: AppLocalizations.localizationsDelegates,
-              home: _HomeView(localeController: localeController),
+              home: HomeScreen(localeController: localeController),
             ),
           ),
         );
       },
-    );
-  }
-}
-
-class _HomeView extends StatelessWidget {
-  const _HomeView({required this.localeController});
-
-  final LocaleController localeController;
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = AppLocalizations.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(strings.appTitle),
-        actions: [
-          PopupMenuButton<String>(
-            tooltip: strings.language,
-            onSelected: (code) => localeController.setLanguageCode(code),
-            itemBuilder: (context) => [
-              PopupMenuItem(
-                value: 'system',
-                child: Text(strings.languageSystem),
-              ),
-              PopupMenuItem(
-                value: 'vi',
-                child: Text(strings.languageVietnamese),
-              ),
-              PopupMenuItem(value: 'en', child: Text(strings.languageEnglish)),
-            ],
-          ),
-        ],
-      ),
-      body: Center(
-        child: Text(strings.boilerplateWelcome, textAlign: TextAlign.center),
-      ),
     );
   }
 }
