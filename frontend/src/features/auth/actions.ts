@@ -1,6 +1,7 @@
 'use server';
 
 import { apiFetch } from '@/core/api/client';
+import { refreshSession } from '@/core/api/authTransport';
 import type { AuthUser } from './types';
 
 export interface LoginPayload    { identifier: string; password: string; }
@@ -44,8 +45,7 @@ export const authActions = {
   },
 
   refresh: async (refresh_token: string) => {
-    const res = await apiFetch<{ token: string; refresh_token: string }>('/auth/refresh', { method: 'POST', body: JSON.stringify({ refresh_token }) });
-    return res;
+    return refreshSession(refresh_token);
   },
 
   logout: async (refresh_token: string) => {

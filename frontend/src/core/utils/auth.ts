@@ -86,8 +86,7 @@ async function runRefreshCheck() {
   }
 
   try {
-    const { authActions } = await import('../../features/auth/actions');
-    const result = await authActions.refresh(refreshToken);
+    const result = await refreshSession(refreshToken);
     if (result.ok && result.data) {
       const user = getUser();
       localStorage.setItem(TOKEN_KEY, result.data.token);
@@ -101,7 +100,7 @@ async function runRefreshCheck() {
       // Possibly another tab already rotated the token — re-read localStorage and retry once
       const retryRefresh = getRefreshToken();
       if (retryRefresh && retryRefresh !== refreshToken) {
-        const retryResult = await authActions.refresh(retryRefresh);
+        const retryResult = await refreshSession(retryRefresh);
         if (retryResult.ok && retryResult.data) {
           const user = getUser();
           localStorage.setItem(TOKEN_KEY, retryResult.data.token);
@@ -139,3 +138,4 @@ export function stopProactiveRefresh() {
     refreshTimer = null;
   }
 }
+import { refreshSession } from '../api/authTransport';
