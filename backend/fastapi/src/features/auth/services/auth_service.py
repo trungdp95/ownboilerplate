@@ -17,7 +17,7 @@ from core.config.jwt import (
     JWT_SECRET,
     REFRESH_TOKEN_TTL_MS,
 )
-from features.auth.models.access_token_model import revoke_access_token
+from core.security.access_token_revocation import revoke_access_token
 from features.auth.models.auth_model import (
     create_google_user,
     create_password_reset_otp,

@@ -14,7 +14,7 @@ import {
   fetchCurrentUser,
   saveRefreshToken, findRefreshToken, revokeRefreshToken, revokeAllUserRefreshTokens,
 } from '../models/authModel.js';
-import { revokeAccessToken } from '../models/accessTokenModel.js';
+import { revokeAccessToken } from '../../../core/security/accessTokenRevocation.js';
 import { recordLogin } from '../models/loginLogModel.js';
 import { JWT_SECRET, JWT_REFRESH_SECRET, JWT_EXPIRES, JWT_REFRESH_EXPIRES, REFRESH_TOKEN_TTL_MS } from '../../../core/config/jwt.js';
 import { BadRequestError, UnauthorizedError, ForbiddenError, ConflictError, NotFoundError } from '../../../shared/helpers/errors.js';

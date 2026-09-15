@@ -5,7 +5,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from core.config.jwt import JWT_ALGORITHM, JWT_SECRET
 from core.database.connection import get_db
-from features.auth.models.access_token_model import is_access_token_revoked
+from core.security.access_token_revocation import is_access_token_revoked
 
 _bearer = HTTPBearer(auto_error=False)
 

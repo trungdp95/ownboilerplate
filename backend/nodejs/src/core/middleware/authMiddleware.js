@@ -1,5 +1,5 @@
 import jwt from 'jsonwebtoken';
-import { isAccessTokenRevoked } from '../../features/auth/models/accessTokenModel.js';
+import { isAccessTokenRevoked } from '../security/accessTokenRevocation.js';
 import { JWT_SECRET } from '../config/jwt.js';
 
 if (!process.env.JWT_SECRET) {
