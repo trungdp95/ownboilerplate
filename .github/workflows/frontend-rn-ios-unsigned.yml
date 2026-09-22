@@ -79,6 +79,24 @@ jobs:
             SKIP_INSTALL=NO \
             archive
 
+      - name: Embed Swift runtime libraries
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Xcode's "Copy Swift Standard Libraries into App Bundle" build phase
+          # silently no-ops when CODE_SIGNING_ALLOWED=NO, even during `archive`
+          # — so back-deploy dylibs (e.g. libswift_StringProcessing.dylib, only
+          # present in the OS from iOS 16) never make it into Frameworks/ and
+          # the app dyld-crashes at launch on older iOS. Copy them in by hand.
+          app_path="$(find ios/build/frontend-rn.xcarchive/Products/Applications -maxdepth 1 -iname '*.app' | head -1)"
+          executable="$(plutil -extract CFBundleExecutable raw "$app_path/Info.plist")"
+          xcrun swift-stdlib-tool --copy \
+            --scan-executable "$app_path/$executable" \
+            --scan-folder "$app_path/Frameworks" \
+            --destination "$app_path/Frameworks" \
+            --platform iphoneos \
+            --strip-bitcode
+
       - name: Package unsigned IPA
         shell: bash
         run: |
