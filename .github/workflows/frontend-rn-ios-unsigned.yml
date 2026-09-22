@@ -39,7 +39,9 @@ jobs:
         run: npx tsc --noEmit
 
       - name: Generate native iOS project
-        run: npx expo prebuild --platform ios --no-install --non-interactive
+        env:
+          CI: '1'
+        run: npx expo prebuild --platform ios --no-install
 
       - name: Install CocoaPods dependencies
         working-directory: frontend_rn/ios

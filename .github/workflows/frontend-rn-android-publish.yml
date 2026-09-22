@@ -91,7 +91,9 @@ jobs:
           mv "$tmp" app.json
 
       - name: Generate native Android project
-        run: npx expo prebuild --platform android --no-install --non-interactive
+        env:
+          CI: '1'
+        run: npx expo prebuild --platform android --no-install
 
       - name: Restore Android upload keystore
         shell: bash

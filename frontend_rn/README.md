@@ -86,7 +86,8 @@ sinh lại bằng `npx expo prebuild` mỗi lần build, giống cách `frontend
 `app.json` đã đặt placeholder `com.example.frontendrn` cho `ios.bundleIdentifier` và
 `android.package` — đổi trước khi build thật (hoặc set `ANDROID_PACKAGE_NAME` cho Android).
 
-**iOS tối thiểu 16.0** (`expo-build-properties` plugin trong `app.json`) — `ExpoModulesJSI`
+**iOS tối thiểu 16.4** (`expo-build-properties` plugin trong `app.json`; Expo SDK 57 tự
+validate và chặn nếu đặt thấp hơn 16.4) — `ExpoModulesJSI`
 của Expo SDK 57 dùng Swift String Processing/Regex, tính năng này chỉ chạy được từ iOS 16
 (Apple không có back-deploy cho phiên bản cũ hơn). Đã xác nhận bằng crash log thật trên
 iOS 15.7 (`Library not loaded: libswift_StringProcessing.dylib`) — không phải lỗi
