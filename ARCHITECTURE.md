@@ -204,6 +204,57 @@ frontend_flutter/lib/
 
 ---
 
+## Frontend (React Native variant)
+
+Bản React Native (Expo) của `frontend/` — cùng quy tắc feature-based + 3-layer pattern
+(hooks/ui/container), cùng HTTP contract với 2 backend. Xem `frontend_rn/README.md` cho
+mapping đầy đủ và `frontend_rn/PLAN.md` cho lịch sử port từng bước.
+
+### Directory Structure
+```
+frontend_rn/src/
+├── app/
+│   ├── navigation/          # RootNavigator, AuthNavigator, MainNavigator (thay Next.js routing)
+│   └── App.tsx
+├── features/                # CÁC BỘ TÍNH NĂNG ĐỘC LẬP
+│   └── {feature}/
+│       ├── components/
+│       │   ├── ui/          # Dumb components (chỉ render UI, không logic)
+│       │   └── *.tsx        # Container components (kết nối hook + UI)
+│       ├── hooks/           # Logic state/data (business logic, không render UI)
+│       ├── actions.ts       # Tầng gọi API duy nhất của feature
+│       ├── config.ts        # Enum/const là hợp đồng chung 2 backend (khi cần)
+│       └── types.ts
+├── core/                    # HẠ TẦNG HỆ THỐNG
+│   ├── api/                 # client.ts, fetchInterceptor.ts, authTransport.ts, socket.ts
+│   ├── config/               # env.ts, firebase.ts (FCM wrapper, no-op khi thiếu native config)
+│   ├── i18n/                # I18nProvider + locales (copy nguyên từ Next.js)
+│   ├── providers/            # AuthRefreshProvider, ThemeProvider
+│   ├── storage/              # secureStorage.ts (expo-secure-store, thay localStorage)
+│   ├── theme/                # colors/spacing/textStyles/theme.ts (port từ Flutter app_theme)
+│   └── utils/                # auth.ts (session/token async, onAuthCleared)
+└── shared/
+    ├── components/            # Button, Toast, ConfirmDialog, Skeleton, FormField, OtpInput, BottomSheet
+    └── hooks/
+```
+
+### Rules
+- **Feature-based + 3-layer pattern**: giống hệt bản Next.js (hooks/ → components/ui/ →
+  components/), chỉ đổi transport/platform cho phù hợp RN
+- **Không có URL router**: hook nhận `onSuccess` callback thay `next/navigation`; feature
+  `config.ts` dùng `route: {name, params}` thay `href`; điều hướng thật nối ở
+  `app/navigation/`
+- **Token/session luôn async**: `core/storage/secureStorage.ts` (expo-secure-store) thay
+  `localStorage`; mọi nơi dùng `getToken()`/`apiFetch()` async, không có `authHeaders()`
+  đồng bộ
+- **Không dùng Tailwind/NativeWind**: style bằng `StyleSheet` + token `core/theme/`
+- **FCM optional**: `core/config/firebase.ts` wrap `@react-native-firebase/messaging` qua
+  `require()` + try/catch, no-op khi thiếu native config (khớp quy ước fastapi)
+- **Core**: Infrastructure (api, config, theme, providers, storage) goes to `core/`
+- **Reusable**: Common UI đặt trong `shared/components/`, không phụ thuộc feature nào
+
+---
+
 ## General Rules
 - Always follow the directory structure
 - Keep features independent and loosely coupled
