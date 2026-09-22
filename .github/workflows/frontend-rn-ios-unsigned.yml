@@ -1,0 +1,98 @@
+name: Build frontend_rn unsigned iOS IPA
+
+on:
+  push:
+    tags:
+      - 'ios-rn-v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-rn-unsigned-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build unsigned IPA
+    runs-on: macos-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: frontend_rn
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend_rn/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npx tsc --noEmit
+
+      - name: Generate native iOS project
+        run: npx expo prebuild --platform ios --no-install --non-interactive
+
+      - name: Install CocoaPods dependencies
+        working-directory: frontend_rn/ios
+        run: pod install
+
+      - name: Disable Xcode code signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          project="$(find ios -maxdepth 1 -iname '*.xcodeproj' | head -1)/project.pbxproj"
+          sed -i '' -E 's/CODE_SIGNING_ALLOWED = YES;/CODE_SIGNING_ALLOWED = NO;/g' "$project"
+          sed -i '' -E 's/CODE_SIGNING_REQUIRED = YES;/CODE_SIGNING_REQUIRED = NO;/g' "$project"
+          sed -i '' -E 's/DEVELOPMENT_TEAM = [A-Z0-9]*;/DEVELOPMENT_TEAM = "";/g' "$project"
+          sed -i '' -E 's/"CODE_SIGN_IDENTITY\[sdk=iphoneos\*\]" = "iPhone Developer";/"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "";/g' "$project"
+
+      - name: Build unsigned iOS app
+        shell: bash
+        run: |
+          set -euo pipefail
+          scheme="$(find ios -maxdepth 1 -iname '*.xcworkspace' -exec basename {} .xcworkspace \;)"
+          xcodebuild \
+            -workspace "ios/${scheme}.xcworkspace" \
+            -scheme "${scheme}" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath ios/build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            build
+
+      - name: Package unsigned IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          app_path="$(find ios/build/Build/Products/Release-iphoneos -maxdepth 1 -iname '*.app' | head -1)"
+          mkdir -p ios/build/Payload
+          cp -R "$app_path" ios/build/Payload/
+          (cd ios/build && zip -qry frontend-rn-unsigned.ipa Payload)
+
+      - name: Read app version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./app.json').expo.version")"
+          echo "name=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-rn-ios-unsigned-${{ steps.version.outputs.name }}
+          path: frontend_rn/ios/build/frontend-rn-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14

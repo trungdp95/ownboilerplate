@@ -59,6 +59,33 @@ chung 2 backend), `README.md` đi kèm mỗi feature.
 | `href` (URL) trong config feature | `route: {name, params}` | Không có URL router trong RN |
 | `fetch` + `authHeaders()` đồng bộ | `apiFetch`/`getToken` async dùng chung `core/api` | Token đọc từ secure storage (async) |
 
+## Chạy thử
+
+```bash
+npm install
+npx expo start        # bấm i (iOS simulator) / a (Android emulator) / quét QR bằng Expo Go
+```
+
+## CI/CD mobile
+
+Managed workflow (không có `ios/`/`android/` commit sẵn — 2 thư mục này bị gitignore và
+sinh lại bằng `npx expo prebuild` mỗi lần build, giống cách `frontend_flutter` không commit
+`build/`). 2 workflow ở `../.github/workflows/`:
+
+- **`frontend-rn-android-publish.yml`** — tag `android-rn-v*` hoặc chạy tay. `expo prebuild`
+  rồi build AAB ký bằng Gradle (không qua EAS). Cần secrets `ANDROID_KEYSTORE_BASE64`,
+  `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` + var
+  `ANDROID_PACKAGE_NAME` (ghi đè `expo.android.package` trong `app.json`), giống hệt secret
+  name của `flutter-android-publish.yml`. `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` tuỳ chọn — thiếu
+  thì chỉ build + upload artifact AAB, không publish Play.
+- **`frontend-rn-ios-unsigned.yml`** — tag `ios-rn-v*`. `expo prebuild` + `pod install` +
+  `xcodebuild` với code signing tắt (pattern sed trên `project.pbxproj` giống
+  `~/app/codemagic.yaml`), đóng gói `.ipa` không ký (dùng cho TrollStore/sideload, không
+  dùng để nộp App Store).
+
+`app.json` đã đặt placeholder `com.example.frontendrn` cho `ios.bundleIdentifier` và
+`android.package` — đổi trước khi build thật (hoặc set `ANDROID_PACKAGE_NAME` cho Android).
+
 ## Trạng thái
 
 Đã port xong: scaffold + core hạ tầng, `shared/components`, feature `auth`
