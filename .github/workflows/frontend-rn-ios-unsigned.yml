@@ -60,84 +60,23 @@ jobs:
         run: |
           set -euo pipefail
           scheme="$(find ios -maxdepth 1 -iname '*.xcworkspace' -exec basename {} .xcworkspace \;)"
-          # `xcodebuild build` skips the "Copy Swift Standard Libraries into App
-          # Bundle" step that back-deploys newer Swift runtime dylibs (e.g.
-          # libswift_StringProcessing.dylib, only present in the OS from iOS 16)
-          # into Frameworks/ for a lower deployment target — the app then dyld
-          # crashes on launch on older iOS. `archive` runs that step; `build`
-          # does not.
           xcodebuild \
             -workspace "ios/${scheme}.xcworkspace" \
             -scheme "${scheme}" \
             -configuration Release \
             -sdk iphoneos \
-            -archivePath ios/build/frontend-rn.xcarchive \
+            -derivedDataPath ios/build \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             DEVELOPMENT_TEAM="" \
-            SKIP_INSTALL=NO \
-            archive
-
-      - name: Embed Swift runtime libraries
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Xcode's "Copy Swift Standard Libraries into App Bundle" build phase
-          # (and `swift-stdlib-tool` run by hand) both no-op when
-          # CODE_SIGNING_ALLOWED=NO — back-deploy dylibs (e.g.
-          # libswift_StringProcessing.dylib, only present in the OS from
-          # iOS 16) never make it into Frameworks/, and every Mach-O in the
-          # bundle still references them by their absolute system path
-          # (/usr/lib/swift/...), which doesn't exist on older iOS — dyld
-          # crashes at launch. Fix by hand: find which referenced
-          # /usr/lib/swift/*.dylib exist in Xcode's toolchain (that's
-          # precisely the set of back-deploy libs meant to be embedded), copy
-          # them into Frameworks/, rewrite the LC_LOAD_DYLIB path on every
-          # binary that references them to @rpath/<lib>, then re-sign ad-hoc
-          # since the modified binaries invalidate any existing signature
-          # (harmless here — TrollStore/sideload tools re-sign on install
-          # anyway).
-          app_path="$(find ios/build/frontend-rn.xcarchive/Products/Applications -maxdepth 1 -iname '*.app' | head -1)"
-          toolchain_swift_dir="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos"
-          echo "Toolchain swift dir: $toolchain_swift_dir"
-          ls "$toolchain_swift_dir"
-
-          mapfile -t all_binaries < <(find "$app_path" -type f \( -iname "*.dylib" -o -perm -u+x \) -exec sh -c 'file -b "$1" | grep -q "Mach-O" && echo "$1"' _ {} \;)
-          echo "Mach-O binaries in bundle:"
-          printf '%s\n' "${all_binaries[@]}"
-
-          declare -A needed
-          for bin in "${all_binaries[@]}"; do
-            while IFS= read -r lib; do
-              [[ "$lib" == /usr/lib/swift/*.dylib ]] && needed["$(basename "$lib")"]=1
-            done < <(otool -L "$bin" | tail -n +2 | awk '{print $1}')
-          done
-          echo "Referenced /usr/lib/swift/*.dylib: ${!needed[@]}"
-
-          for name in "${!needed[@]}"; do
-            src="$toolchain_swift_dir/$name"
-            if [[ -f "$src" ]]; then
-              echo "Embedding $name (found in toolchain, back-deploy library)"
-              cp "$src" "$app_path/Frameworks/$name"
-              for bin in "${all_binaries[@]}"; do
-                install_name_tool -change "/usr/lib/swift/$name" "@rpath/$name" "$bin" || true
-              done
-            else
-              echo "$name not found in toolchain — genuine OS library, leaving as-is"
-            fi
-          done
-
-          echo "Re-signing bundle ad-hoc after binary patching"
-          find "$app_path" -iname "*.dylib" -exec codesign --force --sign - {} \;
-          find "$app_path" -maxdepth 2 -iname "*.framework" -exec codesign --force --sign - {} \;
-          codesign --force --deep --sign - "$app_path"
+            build
 
       - name: Package unsigned IPA
         shell: bash
         run: |
           set -euo pipefail
-          app_path="$(find ios/build/frontend-rn.xcarchive/Products/Applications -maxdepth 1 -iname '*.app' | head -1)"
+          app_path="$(find ios/build/Build/Products/Release-iphoneos -maxdepth 1 -iname '*.app' | head -1)"
           mkdir -p ios/build/Payload
           cp -R "$app_path" ios/build/Payload/
           (cd ios/build && zip -qry frontend-rn-unsigned.ipa Payload)
